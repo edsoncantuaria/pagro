@@ -1,0 +1,43 @@
+{
+  "name": "fita",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fita — starter reutilizável de pagamentos unificando Stripe (cartão e assinaturas) e Mercado Pago (Pix e boleto) em Cloudflare Workers + D1",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "db:migrate:local": "wrangler d1 execute fita-db --local --file=schema.sql",
+    "seed": "tsx scripts/seed.ts",
+    "lint": "eslint src test scripts",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.{ts,mjs}\" \"config/**/*.json\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.{ts,mjs}\" \"config/**/*.json\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "screenshots": "node scripts/screenshots.mjs",
+    "preview:gif": "node scripts/record-preview.mjs",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run test:e2e && npm run build"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.41.0",
+    "hono": "^4.7.6",
+    "qrcode-generator": "^1.4.4",
+    "stripe": "^18.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250409.0",
+    "@eslint/js": "^9.24.0",
+    "@playwright/test": "^1.51.1",
+    "@types/node": "^22.14.0",
+    "drizzle-kit": "^0.30.6",
+    "eslint": "^9.24.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.29.1",
+    "vitest": "^3.1.1",
+    "wrangler": "^4.11.0"
+  }
+}

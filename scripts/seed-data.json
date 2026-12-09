@@ -1,0 +1,50 @@
+{
+  "produtos": [
+    { "id": "prd_clube", "slug": "clube", "nome": "Clube Aurora", "desc": "Um kit surpresa de papelaria todo mês, frete incluso.", "preco": 4900, "ciclo": "mês", "assinantes": 86, "destaque": 1 },
+    { "id": "prd_kit", "slug": "kit", "nome": "Kit Escritório Aurora", "desc": "Compra única: caderno A5, canetas e organizador de mesa.", "preco": 14990, "ciclo": "único", "assinantes": 0, "destaque": 0 },
+    { "id": "prd_caderno", "slug": "caderno", "nome": "Caderno A5 pontilhado", "desc": "Compra única: caderno A5 de 160 páginas, capa dura.", "preco": 3490, "ciclo": "único", "assinantes": 0, "destaque": 0 }
+  ],
+  "vendas": [
+    { "id": "vnd_9f31", "prod": "prd_kit", "cliente": "Mariana Lopes", "item": "Kit Escritório Aurora", "valor": 14241, "taxa": 568, "metodo": "pix", "label": "Pix", "status": "aprovado", "parcelas": 1, "prov": "Mercado Pago", "ref": "mp_pay_exemplo_9f31", "hora": "09/dez · 14:32", "criado": "2026-12-09T14:32:00-03:00" },
+    { "id": "vnd_9f30", "prod": "prd_clube", "cliente": "Carlos Mendes", "item": "Assinatura Clube Aurora", "valor": 4900, "taxa": 185, "metodo": "cartao", "label": "Cartão", "status": "aprovado", "parcelas": 1, "prov": "Stripe", "ref": "pi_exemplo_9f30", "hora": "09/dez · 13:58", "criado": "2026-12-09T13:58:00-03:00" },
+    { "id": "vnd_9f2f", "prod": "prd_kit", "cliente": "Beatriz Ramos", "item": "Kit Escritório Aurora", "valor": 14990, "taxa": 487, "metodo": "cartao", "label": "Cartão · 3×", "status": "aprovado", "parcelas": 3, "prov": "Stripe", "ref": "pi_exemplo_9f2f", "hora": "09/dez · 11:20", "criado": "2026-12-09T11:20:00-03:00" },
+    { "id": "vnd_9f2e", "prod": "prd_caderno", "cliente": "João Pedro Alves", "item": "Caderno A5 pontilhado", "valor": 3490, "taxa": 104, "metodo": "boleto", "label": "Boleto", "status": "pendente", "parcelas": 1, "prov": "Mercado Pago", "ref": "mp_bol_exemplo_9f2e", "hora": "09/dez · 10:05", "criado": "2026-12-09T10:05:00-03:00" },
+    { "id": "vnd_9f2d", "prod": "prd_kit", "cliente": "Fernanda Costa", "item": "Kit Escritório Aurora", "valor": 14990, "taxa": 487, "metodo": "cartao", "label": "Cartão · 12×", "status": "aprovado", "parcelas": 12, "prov": "Stripe", "ref": "pi_exemplo_9f2d", "hora": "08/dez · 18:44", "criado": "2026-12-08T18:44:00-03:00" },
+    { "id": "vnd_9f2c", "prod": "prd_clube", "cliente": "Rafael Souza", "item": "Assinatura Clube Aurora", "valor": 4900, "taxa": 195, "metodo": "pix", "label": "Pix", "status": "reembolsado", "parcelas": 1, "prov": "Mercado Pago", "ref": "mp_pay_exemplo_9f2c", "hora": "08/dez · 09:12", "criado": "2026-12-08T09:12:00-03:00" }
+  ],
+  "faturas": [
+    { "id": "fat_1208", "num": "INV-2026-1208", "venda": "vnd_9f31", "cliente": "Mariana Lopes", "item": "Kit Escritório Aurora", "valor": 14241, "reemb": 0, "metodo": "Pix", "status": "paga", "venc": "09/12/2026", "data": "09/dez", "criado": "2026-12-09T14:32:00-03:00" },
+    { "id": "fat_1207", "num": "INV-2026-1207", "venda": "vnd_9f30", "cliente": "Carlos Mendes", "item": "Clube Aurora · dez/26", "valor": 4900, "reemb": 0, "metodo": "Cartão", "status": "paga", "venc": "09/12/2026", "data": "09/dez", "criado": "2026-12-09T13:58:00-03:00" },
+    { "id": "fat_1206", "num": "INV-2026-1206", "venda": "vnd_9f2f", "cliente": "Beatriz Ramos", "item": "Kit Escritório Aurora · 3×", "valor": 14990, "reemb": 0, "metodo": "Cartão", "status": "paga", "venc": "09/12/2026", "data": "09/dez", "criado": "2026-12-09T11:20:00-03:00" },
+    { "id": "fat_1205", "num": "INV-2026-1205", "venda": "vnd_9f2e", "cliente": "João Pedro Alves", "item": "Caderno A5 pontilhado", "valor": 3490, "reemb": 0, "metodo": "Boleto", "status": "pendente", "venc": "14/12/2026", "data": "09/dez", "criado": "2026-12-09T10:05:00-03:00" },
+    { "id": "fat_1204", "num": "INV-2026-1204", "venda": "vnd_9f2d", "cliente": "Fernanda Costa", "item": "Kit Escritório Aurora · 12×", "valor": 14990, "reemb": 0, "metodo": "Cartão", "status": "paga", "venc": "08/12/2026", "data": "08/dez", "criado": "2026-12-08T18:44:00-03:00" },
+    { "id": "fat_1203", "num": "INV-2026-1203", "venda": "vnd_9f2c", "cliente": "Rafael Souza", "item": "Clube Aurora · dez/26", "valor": 4900, "reemb": 4900, "metodo": "Pix", "status": "reembolsada", "venc": "08/12/2026", "data": "08/dez", "criado": "2026-12-08T09:12:00-03:00" },
+    { "id": "fat_1202", "num": "INV-2026-1202", "venda": "vnd_9f2b", "cliente": "Patrícia Nunes", "item": "Kit Escritório Aurora", "valor": 14990, "reemb": 0, "metodo": "Cartão", "status": "vencida", "venc": "05/12/2026", "data": "05/dez", "criado": "2026-12-05T14:00:00-03:00" },
+    { "id": "fat_1201", "num": "INV-2026-1201", "venda": "vnd_9f2a", "cliente": "Lucas Ferreira", "item": "Clube Aurora · dez/26", "valor": 4900, "reemb": 0, "metodo": "Cartão", "status": "paga", "venc": "03/12/2026", "data": "03/dez", "criado": "2026-12-03T10:15:00-03:00" }
+  ],
+  "assinaturas": [
+    { "id": "sub_1", "ref": "cus_8k21", "nome": "Mariana Lopes", "desde": "mar/2026", "prox": "01/jan/2027", "preco": 4900, "status": "ativa" },
+    { "id": "sub_2", "ref": "cus_8k22", "nome": "Carlos Mendes", "desde": "jun/2026", "prox": "01/jan/2027", "preco": 4900, "status": "ativa" },
+    { "id": "sub_3", "ref": "cus_8k23", "nome": "Beatriz Ramos", "desde": "set/2026", "prox": "01/jan/2027", "preco": 4900, "status": "atraso" },
+    { "id": "sub_4", "ref": "cus_8k24", "nome": "Lucas Ferreira", "desde": "nov/2026", "prox": "01/jan/2027", "preco": 4900, "status": "ativa" },
+    { "id": "sub_5", "ref": "cus_8k25", "nome": "Patrícia Nunes", "desde": "ago/2026", "prox": "—", "preco": 0, "status": "cancelada" }
+  ],
+  "reembolsos": [
+    { "id": "ref_1", "fatId": "fat_1203", "num": "INV-2026-1203", "cliente": "Rafael Souza", "metodo": "Pix", "valor": 4900, "motivo": "Arrependimento", "data": "08/dez", "criado": "2026-12-08T09:15:00-03:00" },
+    { "id": "ref_2", "fatId": "fat_1198", "num": "INV-2026-1198", "cliente": "Ana Clara Dias", "metodo": "Cartão", "valor": 14990, "motivo": "Cobrança duplicada", "data": "05/dez", "criado": "2026-12-05T11:20:00-03:00" },
+    { "id": "ref_3", "fatId": "fat_1192", "num": "INV-2026-1192", "cliente": "Pedro Henrique Lima", "metodo": "Cartão", "valor": 21380, "motivo": "Produto com defeito", "data": "02/dez", "criado": "2026-12-02T16:40:00-03:00" }
+  ],
+  "extratos": [
+    { "id": "ext_stripe_cartao", "fonte": "Stripe · cartão", "kind": "cartao", "sis": 3148000, "ext": 3148000, "diff": 0, "status": "bate", "obs": "Tudo certo no período" },
+    { "id": "ext_mp_pix", "fonte": "Mercado Pago · Pix", "kind": "pix", "sis": 1275000, "ext": 1275000, "diff": 0, "status": "bate", "obs": "Tudo certo no período" },
+    { "id": "ext_mp_boleto", "fonte": "Mercado Pago · boleto", "kind": "boleto", "sis": 400000, "ext": 386000, "diff": 14000, "status": "diverge", "obs": "1 boleto não compensado · a compensar em 1 dia útil" }
+  ],
+  "webhooks": [
+    { "id": "whk_1", "extId": "evt_9f31a", "origem": "Stripe", "tipo": "payment_intent.succeeded", "status": 200, "tent": 1, "hora": "09/dez · 14:32", "criado": "2026-12-09T14:32:04-03:00", "payload": { "id": "evt_9f31a", "type": "payment_intent.succeeded", "livemode": false, "data": { "object": { "id": "pi_exemplo_9f31", "amount": 14990, "currency": "brl", "status": "succeeded", "customer": "cus_exemplo_mariana" } } } },
+    { "id": "whk_2", "extId": "evt_9f30b", "origem": "Stripe", "tipo": "invoice.paid", "status": 200, "tent": 1, "hora": "09/dez · 13:58", "criado": "2026-12-09T13:58:11-03:00", "payload": { "id": "evt_9f30b", "type": "invoice.paid", "livemode": false, "data": { "object": { "id": "in_exemplo_1207", "number": "INV-2026-1207", "amount_paid": 4900, "status": "paid" } } } },
+    { "id": "whk_3", "extId": "evt_9f2fc", "origem": "Mercado Pago", "tipo": "payment.updated", "status": 200, "tent": 1, "hora": "09/dez · 11:20", "criado": "2026-12-09T11:20:09-03:00", "payload": { "id": "evt_9f2fc", "action": "payment.updated", "provider": "mercadopago", "live_mode": false, "data": { "id": "mp_pay_exemplo_9f2f", "payment_method_id": "pix", "transaction_amount": 142.41, "status": "approved", "external_reference": "INV-2026-1208" } } },
+    { "id": "whk_4", "extId": "evt_9f2ed", "origem": "Stripe", "tipo": "charge.refunded", "status": 200, "tent": 1, "hora": "08/dez · 09:12", "criado": "2026-12-08T09:12:40-03:00", "payload": { "id": "evt_9f2ed", "type": "charge.refunded", "livemode": false, "data": { "object": { "id": "ch_exemplo_9f2c", "amount": 4900, "amount_refunded": 4900, "refunded": true, "invoice": "INV-2026-1203" } } } },
+    { "id": "whk_5", "extId": "evt_9f2ce", "origem": "Stripe", "tipo": "payment_intent.succeeded", "status": 500, "tent": 3, "hora": "08/dez · 08:47", "criado": "2026-12-08T08:47:19-03:00", "payload": { "id": "evt_9f2ce", "type": "payment_intent.succeeded", "livemode": false, "data": { "object": { "id": "pi_exemplo_9f2d", "amount": 14990, "status": "succeeded", "customer": "cus_exemplo_fernanda" } }, "delivery_error": "HTTP 500 — timeout ao gravar confirmação local (exemplo)" } },
+    { "id": "whk_6", "extId": "evt_9f2bf", "origem": "Stripe", "tipo": "invoice.payment_failed", "status": 200, "tent": 1, "hora": "07/dez · 16:03", "criado": "2026-12-07T16:03:22-03:00", "payload": { "id": "evt_9f2bf", "type": "invoice.payment_failed", "livemode": false, "data": { "object": { "id": "in_exemplo_1202", "number": "INV-2026-1202", "amount_due": 14990, "status": "open", "attempt_count": 1 } } } }
+  ]
+}

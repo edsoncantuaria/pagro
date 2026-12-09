@@ -1,0 +1,55 @@
+{
+  "aviso": "Valores de demonstração da loja fictícia Papelaria Aurora. Os preços finais do starter são configuráveis por loja.",
+  "planosLojista": [
+    {
+      "id": "starter",
+      "nome": "Starter — demonstração",
+      "precoCentavos": 0,
+      "ciclo": "mês",
+      "descricao": "Modo teste para validar checkout, faturas e conciliação."
+    },
+    {
+      "id": "pro",
+      "nome": "Pro — demonstração",
+      "precoCentavos": 4900,
+      "ciclo": "mês",
+      "descricao": "Stripe + Mercado Pago unificados com conciliação diária e CSV."
+    },
+    {
+      "id": "empresarial",
+      "nome": "Empresarial — demonstração",
+      "precoCentavos": 19900,
+      "ciclo": "mês",
+      "descricao": "Múltiplas lojas, webhooks prioritários e extrato contábil."
+    }
+  ],
+  "produtosDemo": [
+    {
+      "id": "clube",
+      "nome": "Clube Aurora",
+      "precoCentavos": 4900,
+      "ciclo": "mês",
+      "assinantes": 86,
+      "descricao": "Um kit surpresa de papelaria todo mês, frete incluso.",
+      "destaque": true
+    },
+    {
+      "id": "kit",
+      "nome": "Kit Escritório Aurora",
+      "precoCentavos": 14990,
+      "ciclo": "único",
+      "assinantes": 0,
+      "descricao": "Compra única: caderno A5, canetas e organizador de mesa.",
+      "destaque": false
+    },
+    {
+      "id": "caderno",
+      "nome": "Caderno A5 pontilhado",
+      "precoCentavos": 3490,
+      "ciclo": "único",
+      "assinantes": 0,
+      "descricao": "Compra única: caderno A5 de 160 páginas, capa dura.",
+      "destaque": false
+    }
+  ]
+}
