@@ -1,16 +1,25 @@
 import { desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { checkRateLimit, resolveLojista } from '../auth';
-import { executarCheckout } from '../billing/checkout-service';
-import { ProductionGuardError } from '../billing/guard';
+import { iniciarCompra, pagarParcela } from '../billing/checkout-service';
+import { lerCliente } from '../billing/cliente';
+import { parcelaPorId } from '../billing/ledger';
 import { gerarReciboTexto } from '../billing/receipt';
 import { emitirReembolso } from '../billing/refund-service';
+import { sincronizarParcela } from '../billing/sync';
+import { origemPublica } from '../config';
 import { gerarCsvFaturas } from '../conciliacao/service';
 import { getDb } from '../db/client';
 import { faturas } from '../db/schema';
-import type { Env } from '../types';
+import { RequestError } from '../errors';
+import type { Metodo, AppEnv } from '../types';
 
-export const billingRoutes = new Hono<{ Bindings: Env }>();
+export const billingRoutes = new Hono<AppEnv>();
+
+function lerMetodo(valor: unknown): Metodo {
+  if (valor === 'cartao' || valor === 'pix' || valor === 'boleto') return valor;
+  throw new RequestError('Escolha cartão, Pix ou boleto.', 'metodo');
+}
 
 billingRoutes.post('/api/checkout', async (c) => {
   const db = getDb(c.env.DB);
@@ -18,33 +27,46 @@ billingRoutes.post('/api/checkout', async (c) => {
   if (!loj) return c.json({ ok: false, erro: 'Sessão inválida.' }, 401);
 
   const ip = c.req.header('cf-connecting-ip') ?? 'local';
-  const okRate = await checkRateLimit(db, `checkout:${ip}`, 40, 60_000);
-  if (!okRate) return c.json({ ok: false, erro: 'Limite de tentativas excedido.' }, 429);
+  if (!(await checkRateLimit(db, `checkout:${ip}`, 40, 60_000))) {
+    return c.json({ ok: false, erro: 'Limite de tentativas excedido.' }, 429);
+  }
 
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-  const metodoRaw = String(body.metodo ?? 'cartao');
-  const metodo = metodoRaw === 'pix' || metodoRaw === 'boleto' ? metodoRaw : 'cartao';
+  const metodo = lerMetodo(body.metodo);
+  const cliente = lerCliente(body, metodo);
+  const origem = origemPublica(c.env, c.req.url);
 
-  try {
-    const res = await executarCheckout(db, c.env, loj, {
-      metodo,
-      produtoId: typeof body.produtoId === 'string' ? body.produtoId : undefined,
-      itemNome: typeof body.itemNome === 'string' ? body.itemNome : undefined,
-      valorCentavos: Number(body.valorCentavos ?? 14990),
-      clienteNome: String(body.clienteNome ?? 'Mariana Lopes'),
-      numeroCartao: typeof body.numeroCartao === 'string' ? body.numeroCartao : undefined,
-      validade: typeof body.validade === 'string' ? body.validade : undefined,
-      cvc: typeof body.cvc === 'string' ? body.cvc : undefined,
-      parcelasOpcao: typeof body.parcelasOpcao === 'string' ? body.parcelasOpcao : '1',
-      clientMode: typeof body.clientMode === 'string' ? body.clientMode : 'teste',
-    });
-    return c.json(res, res.ok ? 200 : res.recusado ? 402 : 400);
-  } catch (err) {
-    if (err instanceof ProductionGuardError) {
-      return c.json({ ok: false, guardBlocked: true, erro: err.message }, 403);
-    }
-    throw err;
+  if (typeof body.parcelaId === 'string' && body.parcelaId) {
+    return c.json(
+      await pagarParcela(db, c.env, loj, { parcelaId: body.parcelaId, metodo, cliente, origem }),
+    );
   }
+  return c.json(
+    await iniciarCompra(db, c.env, loj, {
+      produtoId: typeof body.produtoId === 'string' ? body.produtoId : '',
+      metodo,
+      opcaoParcelas: typeof body.parcelasOpcao === 'string' ? body.parcelasOpcao : '1',
+      cliente,
+      origem,
+    }),
+  );
+});
+
+billingRoutes.get('/api/parcelas/:id/status', async (c) => {
+  const db = getDb(c.env.DB);
+  const loj = await resolveLojista(c, db);
+  if (!loj) return c.json({ ok: false, erro: 'Sessão inválida.' }, 401);
+  if (!(await checkRateLimit(db, `status:${loj.id}`, 60, 60_000))) {
+    return c.json({ ok: false, erro: 'Muitas consultas. Aguarde um instante.' }, 429);
+  }
+
+  let parcela = await parcelaPorId(db, loj.id, c.req.param('id'));
+  if (!parcela) return c.json({ ok: false, erro: 'Parcela não encontrada.' }, 404);
+  if (parcela.status === 'pendente') {
+    await sincronizarParcela(db, c.env, parcela);
+    parcela = (await parcelaPorId(db, loj.id, parcela.id)) ?? parcela;
+  }
+  return c.json({ ok: true, status: parcela.status });
 });
 
 billingRoutes.post('/api/reembolsos', async (c) => {
@@ -53,22 +75,14 @@ billingRoutes.post('/api/reembolsos', async (c) => {
   if (!loj) return c.json({ ok: false, erro: 'Sessão inválida.' }, 401);
 
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-  try {
-    const res = await emitirReembolso(db, c.env, loj, {
-      faturaNumero: String(body.faturaNumero ?? ''),
-      tipo: body.tipo === 'parcial' ? 'parcial' : 'total',
-      valorCentavos: Math.round(Number(body.valorCentavos ?? 0)),
-      motivo: String(body.motivo ?? ''),
-      motivoOutro: typeof body.motivoOutro === 'string' ? body.motivoOutro : undefined,
-      clientMode: typeof body.clientMode === 'string' ? body.clientMode : 'teste',
-    });
-    return c.json(res, res.ok ? 200 : 400);
-  } catch (err) {
-    if (err instanceof ProductionGuardError) {
-      return c.json({ ok: false, guardBlocked: true, erro: err.message }, 403);
-    }
-    throw err;
-  }
+  const res = await emitirReembolso(db, c.env, loj, {
+    faturaNumero: String(body.faturaNumero ?? ''),
+    tipo: body.tipo === 'parcial' ? 'parcial' : 'total',
+    valorCentavos: Math.round(Number(body.valorCentavos ?? 0)),
+    motivo: String(body.motivo ?? ''),
+    motivoOutro: typeof body.motivoOutro === 'string' ? body.motivoOutro : undefined,
+  });
+  return c.json(res);
 });
 
 billingRoutes.get('/api/faturas/:numero/recibo.txt', async (c) => {
@@ -99,12 +113,10 @@ billingRoutes.get('/api/faturas/export.csv', async (c) => {
     .from(faturas)
     .where(eq(faturas.lojistaId, loj.id))
     .orderBy(desc(faturas.criadoEm));
-
-  const csv = gerarCsvFaturas(lista);
-  return new Response(csv, {
+  return new Response(gerarCsvFaturas(lista), {
     headers: {
       'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': 'attachment; filename="faturas-dezembro-2026.csv"',
+      'content-disposition': `attachment; filename="faturas-${new Date().toISOString().slice(0, 10)}.csv"`,
     },
   });
 });

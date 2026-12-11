@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import defaultTaxas from '../../config/taxas.json';
 import {
-  DEFAULT_CHAVES,
   checkRateLimit,
   createId,
   createSession,
@@ -15,23 +14,22 @@ import {
   verifyPassword,
 } from '../auth';
 import { registrarEvento } from '../billing/audit';
+import { smtpConfig, origemPublica } from '../config';
 import { getDb } from '../db/client';
-import { lojistas, tokensReset } from '../db/schema';
-import type { Env } from '../types';
+import { lojistas, sessoes, tokensReset } from '../db/schema';
+import { enviarEmail } from '../mail';
+import { emailRecuperacaoSenha } from '../mail/templates';
+import type { AppEnv } from '../types';
 
-export const authRoutes = new Hono<{ Bindings: Env }>();
+const RESET_VALIDADE_MIN = 30;
+
+export const authRoutes = new Hono<AppEnv>();
 
 authRoutes.get('/api/auth/me', async (c) => {
   const db = getDb(c.env.DB);
   const loj = await resolveLojista(c, db);
   if (!loj) return c.json({ authenticated: false }, 401);
-  return c.json({
-    authenticated: loj.authenticated,
-    isDemo: loj.isDemo,
-    nomeLoja: loj.nomeLoja,
-    email: loj.authenticated ? loj.email : null,
-    planoId: loj.planoId,
-  });
+  return c.json({ authenticated: true, nomeLoja: loj.nomeLoja, email: loj.email });
 });
 
 authRoutes.post('/api/auth/cadastro', async (c) => {
@@ -78,13 +76,7 @@ authRoutes.post('/api/auth/cadastro', async (c) => {
     nomeLoja,
     email,
     senhaHash,
-    planoId: 'starter',
-    assinaturaStatus: 'ativa',
-    proximaCobranca: '09/jan/2027',
-    cartaoResumo: 'nenhum cartão salvo',
     taxasJson: JSON.stringify(defaultTaxas),
-    chavesJson: JSON.stringify(DEFAULT_CHAVES),
-    isDemo: 0,
     criadoEm: nowIso,
   });
 
@@ -149,33 +141,45 @@ authRoutes.post('/api/auth/recuperar', async (c) => {
   if (!isValidEmail(email)) {
     return c.json({ ok: false, erro: 'Informe um e-mail válido.', campo: 'email' }, 400);
   }
+  // Falha visível para quem opera: sem SMTP não existe recuperação, e a resposta nunca finge sucesso.
+  smtpConfig(c.env);
 
   const rows = await db.select().from(lojistas).where(eq(lojistas.email, email)).limit(1);
   const user = rows[0];
   if (user) {
     const token = randomHex(20);
-    const tokenHash = await sha256Hex(token);
     const now = new Date();
-    const expira = new Date(now.getTime() + 30 * 60_000);
-    await db.insert(tokensReset).values({
+    const expira = new Date(now.getTime() + RESET_VALIDADE_MIN * 60_000);
+    const registro = {
       id: createId('rst'),
       lojistaId: user.id,
-      tokenHash,
+      tokenHash: await sha256Hex(token),
       usadoEm: null,
       expiraEm: expira.toISOString(),
       criadoEm: now.toISOString(),
-    });
-    const baseUrl = c.env.APP_URL ?? 'http://127.0.0.1:8788';
-    // Em dev, o link de uso único vai SOMENTE para o log do servidor, nunca para a resposta/tela.
-    console.warn(
-      `[FITA DEV] Link de recuperação para ${email}: ${baseUrl}/redefinir?token=${token}`,
-    );
+    };
+    await db.insert(tokensReset).values(registro);
+    const link = `${origemPublica(c.env, c.req.url)}/redefinir?token=${token}`;
+    try {
+      await enviarEmail(
+        c.env,
+        emailRecuperacaoSenha({
+          para: email,
+          nomeLoja: user.nomeLoja,
+          link,
+          validadeMinutos: RESET_VALIDADE_MIN,
+        }),
+      );
+    } catch (err) {
+      await db.delete(tokensReset).where(eq(tokensReset.id, registro.id));
+      throw err;
+    }
   }
 
   return c.json({
     ok: true,
     mensagem:
-      'Se este e-mail estiver cadastrado, enviamos instruções de recuperação (em dev, confira o log do servidor).',
+      'Se este e-mail estiver cadastrado, enviamos o link de recuperação. Confira sua caixa de entrada.',
   });
 });
 
@@ -210,6 +214,7 @@ authRoutes.post('/api/auth/redefinir', async (c) => {
   const nowIso = new Date().toISOString();
   await db.update(lojistas).set({ senhaHash: novaHash }).where(eq(lojistas.id, tok.lojistaId));
   await db.update(tokensReset).set({ usadoEm: nowIso }).where(eq(tokensReset.id, tok.id));
+  await db.delete(sessoes).where(eq(sessoes.lojistaId, tok.lojistaId));
 
   return c.json({ ok: true, redirect: '/login' });
 });

@@ -3,38 +3,14 @@ import type { Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { AppDb } from './db/client';
 import { lojistas, rateLimits, sessoes } from './db/schema';
-import type { ChaveExemplo, Env, LojistaContext, TaxasConfig } from './types';
+import type { LojistaContext, TaxasConfig, AppEnv } from './types';
 import defaultTaxas from '../config/taxas.json';
+import { etiquetaAmbiente, origemPublica } from './config';
 
 const PBKDF2_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const HASH_BYTES = 32;
 export const SESSION_COOKIE = 'fita_session';
-export const DEMO_LOJISTA_ID = 'loj_aurora';
-
-export const DEFAULT_CHAVES: ChaveExemplo[] = [
-  {
-    id: 'stripe-pk',
-    nome: 'Stripe · Chave publicável (teste)',
-    masked: 'pk_test_exemplo••••',
-    full: 'pk_test_exemplo_fita_0001_demo',
-    ver: 1,
-  },
-  {
-    id: 'stripe-sk',
-    nome: 'Stripe · Chave secreta (teste)',
-    masked: 'sk_test_exemplo••••',
-    full: 'sk_test_exemplo_fita_0002_demo',
-    ver: 1,
-  },
-  {
-    id: 'mp-token',
-    nome: 'Mercado Pago · Token de teste',
-    masked: 'TEST-exemplo••••',
-    full: 'TEST-exemplo-fita-0003-demo',
-    ver: 1,
-  },
-];
 
 export function randomHex(byteLength: number): string {
   const bytes = new Uint8Array(byteLength);
@@ -136,17 +112,8 @@ export function parseTaxas(raw: string): TaxasConfig {
   }
 }
 
-export function parseChaves(raw: string): ChaveExemplo[] {
-  try {
-    const parsed = JSON.parse(raw) as ChaveExemplo[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CHAVES;
-  } catch {
-    return DEFAULT_CHAVES;
-  }
-}
-
 export async function createSession(
-  c: Context<{ Bindings: Env }>,
+  c: Context<AppEnv>,
   db: AppDb,
   lojistaId: string,
 ): Promise<void> {
@@ -166,11 +133,11 @@ export async function createSession(
     sameSite: 'Lax',
     path: '/',
     maxAge: 7 * 86_400,
-    secure: (c.env.APP_URL ?? '').startsWith('https://'),
+    secure: origemPublica(c.env, c.req.url).startsWith('https://'),
   });
 }
 
-export async function destroySession(c: Context<{ Bindings: Env }>, db: AppDb): Promise<void> {
+export async function destroySession(c: Context<AppEnv>, db: AppDb): Promise<void> {
   const token = getCookie(c, SESSION_COOKIE);
   if (token) {
     const tokenHash = await sha256Hex(token);
@@ -179,46 +146,25 @@ export async function destroySession(c: Context<{ Bindings: Env }>, db: AppDb): 
   deleteCookie(c, SESSION_COOKIE, { path: '/' });
 }
 
+/** Lojista da sessão atual; sem cookie válido não há acesso (nenhuma conta pública de demonstração). */
 export async function resolveLojista(
-  c: Context<{ Bindings: Env }>,
+  c: Context<AppEnv>,
   db: AppDb,
 ): Promise<LojistaContext | null> {
   const token = getCookie(c, SESSION_COOKIE);
-  let lojistaId: string | null = null;
-  let authenticated = false;
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  const [ses] = await db.select().from(sessoes).where(eq(sessoes.tokenHash, tokenHash)).limit(1);
+  if (!ses || new Date(ses.expiraEm).getTime() <= Date.now()) return null;
 
-  if (token) {
-    const tokenHash = await sha256Hex(token);
-    const sesRows = await db
-      .select()
-      .from(sessoes)
-      .where(eq(sessoes.tokenHash, tokenHash))
-      .limit(1);
-    const ses = sesRows[0];
-    if (ses && new Date(ses.expiraEm).getTime() > Date.now()) {
-      lojistaId = ses.lojistaId;
-      authenticated = true;
-    }
-  }
-
-  const targetId = lojistaId ?? DEMO_LOJISTA_ID;
-  const rows = await db.select().from(lojistas).where(eq(lojistas.id, targetId)).limit(1);
-  const row = rows[0];
+  const [row] = await db.select().from(lojistas).where(eq(lojistas.id, ses.lojistaId)).limit(1);
   if (!row) return null;
-  if (!authenticated && row.isDemo !== 1) return null;
-
   return {
     id: row.id,
     nomeLoja: row.nomeLoja,
     email: row.email,
-    planoId: row.planoId,
-    assinaturaStatus: row.assinaturaStatus,
-    proximaCobranca: row.proximaCobranca,
-    cartaoResumo: row.cartaoResumo,
     taxas: parseTaxas(row.taxasJson),
-    chaves: parseChaves(row.chavesJson),
-    isDemo: row.isDemo === 1,
-    authenticated,
+    ambiente: etiquetaAmbiente(c.env),
   };
 }
 
