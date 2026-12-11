@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { AppDb } from '../db/client';
 import { extratos } from '../db/schema';
 import { registrarEvento } from '../billing/audit';
+import { RequestError } from '../errors';
 
 export interface LinhaConciliacao {
   id: string;
@@ -26,8 +27,14 @@ export interface ResumoConciliacao {
 
 export function calcularResumoConciliacao(linhas: LinhaConciliacao[]): ResumoConciliacao {
   const totalSistemaCentavos = linhas.reduce((acc, l) => acc + l.sistemaCentavos, 0);
-  const totalExtratoCentavos = linhas.reduce((acc, l) => acc + l.extratoCentavos, 0);
-  const totalDivergenciaCentavos = linhas.reduce((acc, l) => acc + l.divergenciaCentavos, 0);
+  // Divergência resolvida (explicada e aceita pelo operador) conta como conciliada.
+  const totalExtratoCentavos = linhas.reduce(
+    (acc, l) => acc + (l.status === 'resolvido' ? l.sistemaCentavos : l.extratoCentavos),
+    0,
+  );
+  const totalDivergenciaCentavos = linhas
+    .filter((l) => l.status !== 'resolvido')
+    .reduce((acc, l) => acc + l.divergenciaCentavos, 0);
   const divergenciasAbertas = linhas.filter((l) => l.status === 'diverge').length;
   const percentual =
     totalSistemaCentavos > 0
@@ -74,14 +81,14 @@ export async function resolverDivergencia(
   const item = rows[0];
   if (!item) return null;
 
-  const motivoLimpo = motivo.trim() || 'Boleto compensado e conferido manualmente em 09/dez';
+  const motivoLimpo = motivo.trim();
+  if (!motivoLimpo)
+    throw new RequestError('Informe o motivo para resolver a divergência.', 'motivo');
   const nowIso = new Date().toISOString();
 
   await db
     .update(extratos)
     .set({
-      extratoCentavos: item.sistemaCentavos,
-      divergenciaCentavos: 0,
       status: 'resolvido',
       observacao: motivoLimpo,
       resolvidoMotivo: motivoLimpo,
@@ -102,8 +109,8 @@ export async function resolverDivergencia(
     fonte: item.fonte,
     metodoKind: item.metodoKind,
     sistemaCentavos: item.sistemaCentavos,
-    extratoCentavos: item.sistemaCentavos,
-    divergenciaCentavos: 0,
+    extratoCentavos: item.extratoCentavos,
+    divergenciaCentavos: item.divergenciaCentavos,
     status: 'resolvido',
     observacao: motivoLimpo,
     resolvidoMotivo: motivoLimpo,

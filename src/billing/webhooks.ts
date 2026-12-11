@@ -1,7 +1,8 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { createId, timingSafeEqual } from '../auth';
 import type { AppDb } from '../db/client';
-import { faturas, vendas, webhookEvents } from '../db/schema';
+import { webhookEvents } from '../db/schema';
+import { horaLabel } from './dates';
 
 export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -15,6 +16,7 @@ export async function hmacSha256Hex(secret: string, message: string): Promise<st
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Valida o cabeçalho `Stripe-Signature` (t=…,v1=…) contra o corpo bruto e a janela de tolerância. */
 export async function verifyStripeSignature(
   rawBody: string,
   signatureHeader: string,
@@ -40,6 +42,7 @@ export async function verifyStripeSignature(
   return signatures.some((sig) => timingSafeEqual(sig, expected));
 }
 
+/** Valida `x-signature` do Mercado Pago: manifesto `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`. */
 export async function verifyMercadoPagoSignature(params: {
   xSignature: string;
   xRequestId: string;
@@ -55,7 +58,8 @@ export async function verifyMercadoPagoSignature(params: {
     if (k === 'v1' && v) v1 = v;
   }
   if (!ts || !v1) return false;
-  const manifest = `id:${params.dataId};request-id:${params.xRequestId};ts:${ts};`;
+  const dataId = /^[A-Za-z0-9]+$/.test(params.dataId) ? params.dataId.toLowerCase() : params.dataId;
+  const manifest = `id:${dataId};request-id:${params.xRequestId};ts:${ts};`;
   const expected = await hmacSha256Hex(params.webhookSecret, manifest);
   return timingSafeEqual(v1, expected);
 }
@@ -63,11 +67,15 @@ export async function verifyMercadoPagoSignature(params: {
 export interface ProcessarWebhookResultado {
   duplicado: boolean;
   eventoId: string;
-  statusHttp: number;
+  statusHttp: 200 | 500;
   tentativas: number;
   efeitoAplicado: boolean;
 }
 
+/**
+ * Registra o evento e aplica o efeito uma única vez.
+ * Evento já entregue com 200 vira no-op; evento que falhou (500) é reprocessado e conta tentativa.
+ */
 export async function processarWebhookIdempotente(
   db: AppDb,
   params: {
@@ -76,18 +84,21 @@ export async function processarWebhookIdempotente(
     origem: 'Stripe' | 'Mercado Pago';
     tipo: string;
     payload: Record<string, unknown>;
-    simularFalha?: boolean;
+    aplicar: () => Promise<void>;
   },
 ): Promise<ProcessarWebhookResultado> {
   const idempotencyKey = `${params.origem.toLowerCase()}:${params.eventoExternoId}`;
-  const existentes = await db
-    .select()
-    .from(webhookEvents)
-    .where(eq(webhookEvents.idempotencyKey, idempotencyKey))
-    .limit(1);
+  const buscar = async () =>
+    (
+      await db
+        .select()
+        .from(webhookEvents)
+        .where(eq(webhookEvents.idempotencyKey, idempotencyKey))
+        .limit(1)
+    )[0];
 
-  const atual = existentes[0];
-  if (atual && atual.statusHttp === 200) {
+  let atual = await buscar();
+  if (atual?.statusHttp === 200) {
     return {
       duplicado: true,
       eventoId: atual.id,
@@ -97,90 +108,63 @@ export async function processarWebhookIdempotente(
     };
   }
 
-  const nowIso = new Date().toISOString();
-  const statusHttp = params.simularFalha ? 500 : 200;
-
-  if (atual) {
-    const novasTentativas = atual.tentativas + 1;
-    let payloadAtual = params.payload;
-    if (statusHttp === 200) {
-      const copy = { ...payloadAtual };
-      delete copy.delivery_error;
-      copy.redelivered = true;
-      payloadAtual = copy;
-      await aplicarEfeitoWebhook(db, params.lojistaId, params.tipo, payloadAtual);
-    }
+  const agora = new Date();
+  if (!atual) {
     await db
-      .update(webhookEvents)
-      .set({
-        statusHttp,
-        tentativas: novasTentativas,
-        payloadJson: JSON.stringify(payloadAtual),
-        processadoEm: statusHttp === 200 ? nowIso : null,
+      .insert(webhookEvents)
+      .values({
+        id: createId('whk'),
+        lojistaId: params.lojistaId,
+        eventoExternoId: params.eventoExternoId,
+        origem: params.origem,
+        tipo: params.tipo,
+        payloadJson: JSON.stringify(params.payload),
+        statusHttp: 500,
+        tentativas: 0,
+        idempotencyKey,
+        horaLabel: horaLabel(agora),
+        processadoEm: null,
+        criadoEm: agora.toISOString(),
       })
-      .where(and(eq(webhookEvents.id, atual.id), eq(webhookEvents.lojistaId, params.lojistaId)));
+      .onConflictDoNothing();
+    atual = await buscar();
+  }
+  if (!atual) throw new Error('Falha ao registrar o evento de webhook.');
+  if (atual.statusHttp === 200) {
     return {
-      duplicado: false,
+      duplicado: true,
       eventoId: atual.id,
-      statusHttp,
-      tentativas: novasTentativas,
-      efeitoAplicado: statusHttp === 200,
+      statusHttp: 200,
+      tentativas: atual.tentativas,
+      efeitoAplicado: false,
     };
   }
 
-  const id = createId('whk');
-  if (statusHttp === 200) {
-    await aplicarEfeitoWebhook(db, params.lojistaId, params.tipo, params.payload);
+  const tentativas = atual.tentativas + 1;
+  let statusHttp: 200 | 500 = 200;
+  try {
+    await params.aplicar();
+  } catch (err) {
+    statusHttp = 500;
+    console.error(
+      `[fita] webhook ${idempotencyKey} falhou: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
-  await db.insert(webhookEvents).values({
-    id,
-    lojistaId: params.lojistaId,
-    eventoExternoId: params.eventoExternoId,
-    origem: params.origem,
-    tipo: params.tipo,
-    payloadJson: JSON.stringify(params.payload),
-    statusHttp,
-    tentativas: 1,
-    idempotencyKey,
-    horaLabel: '09/dez · agora',
-    processadoEm: statusHttp === 200 ? nowIso : null,
-    criadoEm: nowIso,
-  });
+  await db
+    .update(webhookEvents)
+    .set({
+      statusHttp,
+      tentativas,
+      horaLabel: horaLabel(agora),
+      processadoEm: statusHttp === 200 ? agora.toISOString() : null,
+    })
+    .where(eq(webhookEvents.id, atual.id));
 
   return {
     duplicado: false,
-    eventoId: id,
+    eventoId: atual.id,
     statusHttp,
-    tentativas: 1,
+    tentativas,
     efeitoAplicado: statusHttp === 200,
   };
-}
-
-async function aplicarEfeitoWebhook(
-  db: AppDb,
-  lojistaId: string,
-  tipo: string,
-  payload: Record<string, unknown>,
-): Promise<void> {
-  const data = (payload.data ?? {}) as Record<string, unknown>;
-  const obj = (data.object ?? data) as Record<string, unknown>;
-  const ref = String(obj.external_reference ?? obj.invoice ?? obj.number ?? '').trim();
-  if (!ref) return;
-
-  if (
-    tipo === 'payment.updated' ||
-    tipo === 'payment_intent.succeeded' ||
-    tipo === 'invoice.paid'
-  ) {
-    const fatRows = await db
-      .select()
-      .from(faturas)
-      .where(and(eq(faturas.lojistaId, lojistaId), eq(faturas.numero, ref)))
-      .limit(1);
-    const fat = fatRows[0];
-    if (fat && fat.status !== 'paga' && fat.status !== 'reembolsada') {
-      await db.update(faturas).set({ status: 'paga' }).where(eq(faturas.id, fat.id));
-      await db.update(vendas).set({ status: 'aprovado' }).where(eq(vendas.id, fat.vendaId));
-    }
-  }
 }

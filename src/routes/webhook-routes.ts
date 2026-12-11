@@ -1,89 +1,87 @@
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { DEMO_LOJISTA_ID, resolveLojista } from '../auth';
+import { resolveLojista } from '../auth';
+import { type OrigemWebhook, idPagamentoMp, resolverEvento } from '../billing/webhook-dispatch';
 import {
   processarWebhookIdempotente,
   verifyMercadoPagoSignature,
   verifyStripeSignature,
 } from '../billing/webhooks';
+import { mercadoPagoConfig, stripeConfig } from '../config';
 import { getDb } from '../db/client';
 import { webhookEvents } from '../db/schema';
-import type { Env } from '../types';
+import type { AppEnv } from '../types';
 
-export const webhookRoutes = new Hono<{ Bindings: Env }>();
+export const webhookRoutes = new Hono<AppEnv>();
+
+function jsonOuNulo(raw: string): Record<string, unknown> | null {
+  try {
+    const v = JSON.parse(raw) as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 webhookRoutes.post('/webhooks/stripe', async (c) => {
+  const secret = stripeConfig(c.env).webhookSecret;
   const rawBody = await c.req.text();
-  const sig = c.req.header('stripe-signature') ?? '';
-  const secret = (c.env.STRIPE_WEBHOOK_SECRET ?? 'whsec_exemplo').trim();
-
-  const valid = await verifyStripeSignature(rawBody, sig, secret);
-  if (!valid) {
+  const assinatura = c.req.header('stripe-signature') ?? '';
+  if (!(await verifyStripeSignature(rawBody, assinatura, secret))) {
     return c.json({ ok: false, erro: 'Assinatura Stripe-Signature inválida ou expirada.' }, 400);
   }
 
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(rawBody) as Record<string, unknown>;
-  } catch {
-    return c.json({ ok: false, erro: 'JSON inválido.' }, 400);
-  }
-
-  const eventId = String(parsed.id ?? '');
-  const eventType = String(parsed.type ?? '');
-  if (!eventId || !eventType) {
+  const evento = jsonOuNulo(rawBody);
+  const id = typeof evento?.id === 'string' ? evento.id : '';
+  const tipo = typeof evento?.type === 'string' ? evento.type : '';
+  if (!evento || !id || !tipo)
     return c.json({ ok: false, erro: 'Evento Stripe sem id ou type.' }, 400);
-  }
 
   const db = getDb(c.env.DB);
-  const res = await processarWebhookIdempotente(db, {
-    lojistaId: DEMO_LOJISTA_ID,
-    eventoExternoId: eventId,
-    origem: 'Stripe',
-    tipo: eventType,
-    payload: parsed,
-  });
+  const resolvido = await resolverEvento(db, c.env, 'Stripe', evento);
+  if (!resolvido) return c.json({ ok: true, ignorado: true });
 
-  return c.json({ ok: true, ...res });
+  const res = await processarWebhookIdempotente(db, {
+    lojistaId: resolvido.lojistaId,
+    eventoExternoId: id,
+    origem: 'Stripe',
+    tipo,
+    payload: evento,
+    aplicar: resolvido.aplicar,
+  });
+  return c.json({ ok: res.statusHttp === 200, ...res }, res.statusHttp);
 });
 
 webhookRoutes.post('/webhooks/mercadopago', async (c) => {
+  const secret = mercadoPagoConfig(c.env).webhookSecret;
   const rawBody = await c.req.text();
-  const xSignature = c.req.header('x-signature') ?? '';
-  const xRequestId = c.req.header('x-request-id') ?? '';
-  const secret = (c.env.MP_WEBHOOK_SECRET ?? 'mp_whsec_exemplo').trim();
-
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(rawBody) as Record<string, unknown>;
-  } catch {
-    return c.json({ ok: false, erro: 'JSON inválido.' }, 400);
-  }
-
-  const data = (parsed.data ?? {}) as Record<string, unknown>;
-  const dataId = String(data.id ?? c.req.query('data.id') ?? '');
-  const valid = await verifyMercadoPagoSignature({
-    xSignature,
-    xRequestId,
+  const payload = jsonOuNulo(rawBody) ?? {};
+  const dataId = idPagamentoMp(payload, c.req.query('data.id'));
+  const valido = await verifyMercadoPagoSignature({
+    xSignature: c.req.header('x-signature') ?? '',
+    xRequestId: c.req.header('x-request-id') ?? '',
     dataId,
     webhookSecret: secret,
   });
-  if (!valid) {
+  if (!valido) {
     return c.json({ ok: false, erro: 'Assinatura x-signature do Mercado Pago inválida.' }, 400);
   }
+  const topico = String(payload.type ?? c.req.query('type') ?? 'payment');
+  if (topico !== 'payment') return c.json({ ok: true, ignorado: true });
 
-  const eventId = String(parsed.id ?? dataId);
-  const eventType = String(parsed.action ?? parsed.type ?? 'payment.updated');
   const db = getDb(c.env.DB);
-  const res = await processarWebhookIdempotente(db, {
-    lojistaId: DEMO_LOJISTA_ID,
-    eventoExternoId: eventId,
-    origem: 'Mercado Pago',
-    tipo: eventType,
-    payload: parsed,
-  });
+  const resolvido = await resolverEvento(db, c.env, 'Mercado Pago', payload, dataId);
+  if (!resolvido) return c.json({ ok: true, ignorado: true });
 
-  return c.json({ ok: true, ...res });
+  const res = await processarWebhookIdempotente(db, {
+    lojistaId: resolvido.lojistaId,
+    eventoExternoId: String(payload.id ?? dataId),
+    origem: 'Mercado Pago',
+    tipo: String(payload.action ?? 'payment.updated'),
+    payload,
+    aplicar: resolvido.aplicar,
+  });
+  return c.json({ ok: res.statusHttp === 200, ...res }, res.statusHttp);
 });
 
 webhookRoutes.post('/api/webhooks/:id/reenviar', async (c) => {
@@ -92,43 +90,39 @@ webhookRoutes.post('/api/webhooks/:id/reenviar', async (c) => {
   if (!loj) return c.json({ ok: false, erro: 'Sessão inválida.' }, 401);
 
   const id = c.req.param('id');
-  const rows = await db
+  const [ev] = await db
     .select()
     .from(webhookEvents)
     .where(and(eq(webhookEvents.eventoExternoId, id), eq(webhookEvents.lojistaId, loj.id)))
     .limit(1);
-  let ev = rows[0];
-  if (!ev) {
-    const byId = await db
-      .select()
-      .from(webhookEvents)
-      .where(and(eq(webhookEvents.id, id), eq(webhookEvents.lojistaId, loj.id)))
-      .limit(1);
-    ev = byId[0];
-  }
   if (!ev) return c.json({ ok: false, erro: 'Evento não encontrado.' }, 404);
 
-  let payload: Record<string, unknown> = {};
-  try {
-    payload = JSON.parse(ev.payloadJson) as Record<string, unknown>;
-  } catch {
-    payload = { id: ev.eventoExternoId, type: ev.tipo };
+  const payload = jsonOuNulo(ev.payloadJson) ?? {};
+  const origem: OrigemWebhook = ev.origem === 'Mercado Pago' ? 'Mercado Pago' : 'Stripe';
+  const resolvido = await resolverEvento(db, c.env, origem, payload);
+  if (!resolvido || resolvido.lojistaId !== loj.id) {
+    return c.json({ ok: false, erro: 'Este evento não tem efeito a reaplicar.' }, 409);
   }
-
   const res = await processarWebhookIdempotente(db, {
     lojistaId: loj.id,
     eventoExternoId: ev.eventoExternoId,
-    origem: ev.origem === 'Mercado Pago' ? 'Mercado Pago' : 'Stripe',
+    origem,
     tipo: ev.tipo,
     payload,
+    aplicar: resolvido.aplicar,
   });
-
-  return c.json({
-    ok: true,
-    eventoExternoId: ev.eventoExternoId,
-    statusHttp: res.statusHttp,
-    tentativas: res.tentativas,
-    duplicado: res.duplicado,
-    mensagem: `Evento ${ev.eventoExternoId} reenviado — resposta ${res.statusHttp} OK.`,
-  });
+  return c.json(
+    {
+      ok: res.statusHttp === 200,
+      eventoExternoId: ev.eventoExternoId,
+      statusHttp: res.statusHttp,
+      tentativas: res.tentativas,
+      duplicado: res.duplicado,
+      mensagem:
+        res.statusHttp === 200
+          ? `Evento ${ev.eventoExternoId} reprocessado com sucesso.`
+          : `Evento ${ev.eventoExternoId} falhou de novo; veja o log do servidor.`,
+    },
+    res.statusHttp === 200 ? 200 : 502,
+  );
 });
