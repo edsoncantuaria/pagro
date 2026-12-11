@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 
 const BASE_URL = 'http://127.0.0.1:8788';
+const SEED_EMAIL = process.env.SEED_EMAIL;
+const SEED_PASSWORD = process.env.SEED_PASSWORD;
 const OUT_DIR = join(process.cwd(), 'docs/screenshots');
 const FORBIDDEN = [
   { label: 'lorem ipsum', re: /lorem\s+ipsum/i },
@@ -35,6 +37,9 @@ async function assertClean(page, name) {
 }
 
 async function main() {
+  if (!SEED_EMAIL || !SEED_PASSWORD) {
+    throw new Error('Defina SEED_EMAIL e SEED_PASSWORD (conta criada pelo npm run seed).');
+  }
   mkdirSync(OUT_DIR, { recursive: true });
   mkdirSync(join(process.cwd(), 'public/assets'), { recursive: true });
   execFileSync('npm', ['run', 'db:migrate:local'], { stdio: 'pipe' });
@@ -54,6 +59,12 @@ async function main() {
     });
     const page = await ctx.newPage();
 
+    await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
+    await page.fill('#email', SEED_EMAIL);
+    await page.fill('#senha', SEED_PASSWORD);
+    await page.click('#btn-login');
+    await page.waitForURL('**/dashboard');
+
     const shoot = async (url, filename, fullPage = false) => {
       await page.goto(`${BASE_URL}${url}`, { waitUntil: 'networkidle' });
       await page.waitForTimeout(450);
@@ -72,7 +83,6 @@ async function main() {
       ['/conciliacao', '07-conciliacao.png'],
       ['/webhooks', '08-webhooks.png'],
       ['/configuracoes', '09-configuracoes.png'],
-      ['/estados', '10-estados.png'],
     ];
 
     for (const [url, file] of telas) {
