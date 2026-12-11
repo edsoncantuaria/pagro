@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { hashPassword, verifyPassword } from '../../src/auth';
-import { ProductionGuardError, assertTestModeBilling } from '../../src/billing/guard';
+import { validarCep, validarCpf } from '../../src/billing/documentos';
 import {
   calcularDescontoPix,
   calcularParcelas,
-  calcularProRataCentavos,
   calcularTaxaCentavos,
   formatBrlCentavos,
-  validarCartao,
-  validarLuhn,
 } from '../../src/billing/money';
 import { validarReembolsoInput } from '../../src/billing/refund-service';
+import { ConfigError } from '../../src/errors';
+import { provedorCartao, smtpConfig, statusIntegracoes, stripeConfig } from '../../src/config';
+import type { Env } from '../../src/types';
 
-const TAXAS_DEMO = {
+const TAXAS = {
   cartaoPct: 2.99,
   cartaoFixaCentavos: 39,
   pixPct: 3.99,
@@ -20,7 +20,7 @@ const TAXAS_DEMO = {
   descontoPixPct: 5,
 };
 
-describe('Dinheiro, parcelamento, taxas e pró-rata (centavos inteiros)', () => {
+describe('Dinheiro, parcelamento, taxas (centavos inteiros)', () => {
   it('formata centavos em pt-BR corretamente', () => {
     expect(formatBrlCentavos(14990).replace(/\u00a0/g, ' ')).toBe('R$ 149,90');
     expect(formatBrlCentavos(4823000).replace(/\u00a0/g, ' ')).toBe('R$ 48.230,00');
@@ -53,69 +53,62 @@ describe('Dinheiro, parcelamento, taxas e pró-rata (centavos inteiros)', () => 
   });
 
   it('calcula taxas de cartão, Pix e boleto em centavos', () => {
-    expect(calcularTaxaCentavos('cartao', 14990, TAXAS_DEMO)).toBe(487);
-    expect(calcularTaxaCentavos('pix', 14241, TAXAS_DEMO)).toBe(568);
-    expect(calcularTaxaCentavos('boleto', 14990, TAXAS_DEMO)).toBe(449);
-  });
-
-  it('calcula pró-rata na troca de plano', () => {
-    expect(calcularProRataCentavos(4900, 19900, 21.8, 31)).toBe(10548);
-    expect(calcularProRataCentavos(19900, 4900, 22, 31)).toBe(0);
+    expect(calcularTaxaCentavos('cartao', 14990, TAXAS)).toBe(487);
+    expect(calcularTaxaCentavos('pix', 14241, TAXAS)).toBe(568);
+    expect(calcularTaxaCentavos('boleto', 14990, TAXAS)).toBe(449);
   });
 });
 
-describe('Guard de produção', () => {
-  it('permite cobrança apenas com APP_ENV=test e modo teste', () => {
-    const res = assertTestModeBilling({ APP_ENV: 'test', STRIPE_MODE: 'test', MP_MODE: 'test' });
-    expect(res.stripeMode).toBe('simulator');
-    expect(res.mercadoPagoMode).toBe('simulator');
+describe('Configuração por ambiente', () => {
+  const env = (v: Record<string, string>) => v as unknown as Env;
+
+  it('exige as variáveis de cada provedor e diz quais faltam', () => {
+    try {
+      stripeConfig(env({}));
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConfigError);
+      expect((err as ConfigError).faltando).toEqual(['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET']);
+    }
+    expect(() => smtpConfig(env({ SMTP_HOST: 'h' }))).toThrow(ConfigError);
+    expect(() =>
+      smtpConfig(
+        env({ SMTP_HOST: 'h', SMTP_PORT: 'x', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'f' }),
+      ),
+    ).toThrow(/SMTP_PORT/);
   });
 
-  it('recusa APP_ENV=production ou ausente', () => {
-    expect(() => assertTestModeBilling({ APP_ENV: 'production' })).toThrow(ProductionGuardError);
-    expect(() => assertTestModeBilling({})).toThrow(ProductionGuardError);
+  it('recusa chave Stripe malformada e usa a API oficial por padrão', () => {
+    expect(() =>
+      stripeConfig(env({ STRIPE_SECRET_KEY: 'abc', STRIPE_WEBHOOK_SECRET: 'w' })),
+    ).toThrow(ConfigError);
+    const ok = stripeConfig(env({ STRIPE_SECRET_KEY: 'sk_live_abc', STRIPE_WEBHOOK_SECRET: 'w' }));
+    expect(ok.apiBase).toBe('https://api.stripe.com');
   });
 
-  it('recusa modo cliente producao e chaves live', () => {
-    expect(() => assertTestModeBilling({ APP_ENV: 'test' }, 'producao')).toThrow(
-      ProductionGuardError,
+  it('escolhe o provedor de cartão por CARD_PROVIDER', () => {
+    expect(provedorCartao(env({}))).toBe('Stripe');
+    expect(provedorCartao(env({ CARD_PROVIDER: 'mercadopago' }))).toBe('Mercado Pago');
+    expect(() => provedorCartao(env({ CARD_PROVIDER: 'outro' }))).toThrow(ConfigError);
+  });
+
+  it('resume integrações sem expor segredos', () => {
+    const s = statusIntegracoes(
+      env({ STRIPE_SECRET_KEY: 'sk_live_abc', STRIPE_WEBHOOK_SECRET: 'w' }),
     );
-    expect(() =>
-      assertTestModeBilling({ APP_ENV: 'test', STRIPE_SECRET_KEY: 'sk_live_abc123' }),
-    ).toThrow(ProductionGuardError);
-    expect(() =>
-      assertTestModeBilling({ APP_ENV: 'test', MP_ACCESS_TOKEN: 'APP_USR-123' }),
-    ).toThrow(ProductionGuardError);
+    expect(s.stripe).toEqual({ configurado: true, modo: 'producao' });
+    expect(s.mercadopago.configurado).toBe(false);
+    expect(JSON.stringify(s)).not.toContain('sk_live');
   });
 });
 
-describe('Validações (Luhn, cartão, reembolso, PBKDF2)', () => {
-  it('valida Luhn para cartões de teste e rejeita número inválido', () => {
-    expect(validarLuhn('4242424242424242')).toBe(true);
-    expect(validarLuhn('4000000000000002')).toBe(true);
-    expect(validarLuhn('4242424242424241')).toBe(false);
-  });
-
-  it('valida validade futura e CVC', () => {
-    const ref = new Date('2026-12-09T12:00:00Z');
-    expect(
-      validarCartao({
-        numero: '4242 4242 4242 4242',
-        validade: '12/28',
-        cvc: '123',
-        nome: 'Mariana Lopes',
-        referencia: ref,
-      }),
-    ).toBeNull();
-    expect(
-      validarCartao({
-        numero: '4242 4242 4242 4242',
-        validade: '01/25',
-        cvc: '123',
-        nome: 'Mariana Lopes',
-        referencia: ref,
-      }),
-    ).toContain('vencido');
+describe('Validações (documentos, reembolso, PBKDF2)', () => {
+  it('valida CPF e CEP', () => {
+    expect(validarCpf('52998224725')).toBe(true);
+    expect(validarCpf('11111111111')).toBe(false);
+    expect(validarCpf('52998224726')).toBe(false);
+    expect(validarCep('01310100')).toBe(true);
+    expect(validarCep('0131010')).toBe(false);
   });
 
   it('exige motivo obrigatório e respeita limite de reembolso', () => {
@@ -148,9 +141,9 @@ describe('Validações (Luhn, cartão, reembolso, PBKDF2)', () => {
   });
 
   it('gera e verifica hash PBKDF2-SHA256', async () => {
-    const hash = await hashPassword('fita-demo');
+    const hash = await hashPassword('senha-de-teste');
     expect(hash.startsWith('pbkdf2_sha256$100000$')).toBe(true);
-    expect(await verifyPassword('fita-demo', hash)).toBe(true);
+    expect(await verifyPassword('senha-de-teste', hash)).toBe(true);
     expect(await verifyPassword('errada', hash)).toBe(false);
   });
 });

@@ -1,110 +1,61 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { processarWebhookIdempotente } from '../../src/billing/webhooks';
-import type { AppDb } from '../../src/db/client';
+import { getDb } from '../../src/db/client';
+import { criarBancoTeste } from '../support/d1';
 
-interface FakeEventRow {
-  id: string;
-  lojistaId: string;
-  eventoExternoId: string;
-  origem: string;
-  tipo: string;
-  payloadJson: string;
-  statusHttp: number;
-  tentativas: number;
-  idempotencyKey: string;
-  horaLabel: string;
-  processadoEm: string | null;
-  criadoEm: string;
-}
+let db: ReturnType<typeof getDb>;
+let contar: () => number;
 
-function createMockWebhookDb() {
-  const store = new Map<string, FakeEventRow>();
-  let inserts = 0;
+beforeEach(() => {
+  const banco = criarBancoTeste();
+  db = getDb(banco.d1);
+  contar = () =>
+    (banco.sqlite.prepare('SELECT COUNT(*) AS n FROM webhook_events').get() as { n: number }).n;
+});
 
-  const db = {
-    select: () => ({
-      from: () => ({
-        where: () => ({
-          limit: async () => Array.from(store.values()).slice(0, 1),
-        }),
-      }),
-    }),
-    insert: () => ({
-      values: async (row: FakeEventRow) => {
-        inserts += 1;
-        store.set(row.idempotencyKey, { ...row });
-      },
-    }),
-    update: () => ({
-      set: (patch: Partial<FakeEventRow>) => ({
-        where: async () => {
-          for (const [k, v] of store.entries()) {
-            store.set(k, { ...v, ...patch });
-          }
-        },
-      }),
-    }),
-  };
-
-  return {
-    db: db as unknown as AppDb,
-    getInserts: () => inserts,
-    getRows: () => Array.from(store.values()),
-  };
-}
+const evento = (id: string, aplicar: () => Promise<void>) => ({
+  lojistaId: 'loj_teste',
+  eventoExternoId: id,
+  origem: 'Stripe' as const,
+  tipo: 'checkout.session.completed',
+  payload: { id },
+  aplicar,
+});
 
 describe('Idempotência de webhooks', () => {
-  it('reprocessar o mesmo evento 200 duas vezes não duplica registro nem efeito', async () => {
-    const mock = createMockWebhookDb();
+  it('reprocessar o mesmo evento entregue com 200 não duplica registro nem efeito', async () => {
+    let efeitos = 0;
+    const aplicar = async () => {
+      efeitos += 1;
+    };
 
-    const first = await processarWebhookIdempotente(mock.db, {
-      lojistaId: 'loj_aurora',
-      eventoExternoId: 'evt_idemp_1',
-      origem: 'Stripe',
-      tipo: 'payment_intent.succeeded',
-      payload: { id: 'evt_idemp_1' },
-    });
-    expect(first.duplicado).toBe(false);
-    expect(first.statusHttp).toBe(200);
-    expect(first.efeitoAplicado).toBe(true);
+    const primeira = await processarWebhookIdempotente(db, evento('evt_idemp_1', aplicar));
+    expect(primeira).toMatchObject({ duplicado: false, statusHttp: 200, efeitoAplicado: true });
 
-    const second = await processarWebhookIdempotente(mock.db, {
-      lojistaId: 'loj_aurora',
-      eventoExternoId: 'evt_idemp_1',
-      origem: 'Stripe',
-      tipo: 'payment_intent.succeeded',
-      payload: { id: 'evt_idemp_1' },
-    });
-    expect(second.duplicado).toBe(true);
-    expect(second.efeitoAplicado).toBe(false);
-    expect(mock.getInserts()).toBe(1);
-    expect(mock.getRows()).toHaveLength(1);
+    const segunda = await processarWebhookIdempotente(db, evento('evt_idemp_1', aplicar));
+    expect(segunda).toMatchObject({ duplicado: true, efeitoAplicado: false });
+    expect(efeitos).toBe(1);
+    expect(contar()).toBe(1);
   });
 
-  it('reenviar evento 500 promove para 200 e incrementa tentativas sem duplicar', async () => {
-    const mock = createMockWebhookDb();
+  it('evento que falhou responde 500 e o reenvio aplica o efeito, incrementa tentativas e vira 200', async () => {
+    const falha = await processarWebhookIdempotente(
+      db,
+      evento('evt_fail_1', async () => {
+        throw new Error('banco indisponível');
+      }),
+    );
+    expect(falha).toMatchObject({ statusHttp: 500, tentativas: 1, efeitoAplicado: false });
 
-    const fail = await processarWebhookIdempotente(mock.db, {
-      lojistaId: 'loj_aurora',
-      eventoExternoId: 'evt_fail_1',
-      origem: 'Stripe',
-      tipo: 'payment_intent.succeeded',
-      payload: { id: 'evt_fail_1', delivery_error: 'HTTP 500' },
-      simularFalha: true,
-    });
-    expect(fail.statusHttp).toBe(500);
-    expect(fail.tentativas).toBe(1);
-
-    const retry = await processarWebhookIdempotente(mock.db, {
-      lojistaId: 'loj_aurora',
-      eventoExternoId: 'evt_fail_1',
-      origem: 'Stripe',
-      tipo: 'payment_intent.succeeded',
-      payload: { id: 'evt_fail_1', delivery_error: 'HTTP 500' },
-    });
-    expect(retry.statusHttp).toBe(200);
-    expect(retry.tentativas).toBe(2);
-    expect(retry.duplicado).toBe(false);
-    expect(mock.getInserts()).toBe(1);
+    let efeitos = 0;
+    const retry = await processarWebhookIdempotente(
+      db,
+      evento('evt_fail_1', async () => {
+        efeitos += 1;
+      }),
+    );
+    expect(retry).toMatchObject({ statusHttp: 200, tentativas: 2, duplicado: false });
+    expect(efeitos).toBe(1);
+    expect(contar()).toBe(1);
   });
 });

@@ -9,13 +9,7 @@ import {
   detectarDivergencias,
   gerarCsvConciliacao,
 } from '../../src/conciliacao/service';
-import {
-  crc16Ccitt,
-  gerarBoleto,
-  gerarPixEmv,
-  modulo10,
-  validarLinhaDigitavel,
-} from '../../src/mp/pix-boleto';
+import { crc16Ccitt, gerarQrSvg, validarPixEmv } from '../../src/mp/pix-boleto';
 
 describe('Assinatura de webhooks Stripe e Mercado Pago', () => {
   it('aceita Stripe-Signature válida e rejeita inválida ou expirada', async () => {
@@ -59,33 +53,20 @@ describe('Assinatura de webhooks Stripe e Mercado Pago', () => {
   });
 });
 
-describe('Mercado Pago — Pix EMV e Boleto (módulo 10/11)', () => {
-  it('gera Pix EMV determinístico com CRC16 válido', () => {
-    const emv = gerarPixEmv({
-      chave: 'fita-demo@aurora.exemplo',
-      nomeRecebedor: 'Papelaria Aurora',
-      cidade: 'São Paulo',
-      valorCentavos: 14241,
-      txid: 'FITA1042',
-    });
-    expect(emv).toContain('br.gov.bcb.pix');
-    expect(emv).toContain('142.41');
-    const semCrc = emv.slice(0, -4);
-    expect(emv.slice(-4)).toBe(crc16Ccitt(semCrc));
+describe('Mercado Pago — Pix copia e cola', () => {
+  const base =
+    '00020126330014br.gov.bcb.pix0111chave-teste5204000053039865802BR5909Fita Test6009SAO PAULO6304';
+
+  it('aceita o EMV com CRC16 correto e rejeita adulterado ou sem CRC', () => {
+    const emv = `${base}${crc16Ccitt(base)}`;
+    expect(validarPixEmv(emv)).toBe(true);
+    expect(validarPixEmv(emv.replace('Fita', 'Fits'))).toBe(false);
+    expect(validarPixEmv('0002016304')).toBe(false);
+    expect(validarPixEmv('')).toBe(false);
   });
 
-  it('gera boleto com linha digitável válida (módulo 10 e módulo 11) e vencimento em 3 dias úteis', () => {
-    const boleto = gerarBoleto({
-      valorCentavos: 14990,
-      nossoNumero: '00001042',
-      baseData: new Date('2026-12-09T14:32:00-03:00'),
-    });
-    expect(validarLinhaDigitavel(boleto.linhaDigitavel)).toBe(true);
-    expect(boleto.vencimentoBr).toBe('14/12/2026');
-    expect(modulo10('237900000')).toBeGreaterThanOrEqual(0);
-    // Alterar um dígito invalida
-    const adulterada = `${boleto.linhaDigitavel.slice(0, -1)}${boleto.linhaDigitavel.endsWith('0') ? '1' : '0'}`;
-    expect(validarLinhaDigitavel(adulterada)).toBe(false);
+  it('gera um QR SVG para o copia e cola', () => {
+    expect(gerarQrSvg(base)).toContain('<svg');
   });
 });
 

@@ -1,7 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+import { assinarStripe } from '../support/assinaturas';
+import { E2E } from '../support/e2e-config';
 
+const CONTROLE = `http://127.0.0.1:${E2E.controle}`;
 const PAGES = [
-  '/',
   '/dashboard',
   '/checkout',
   '/planos',
@@ -10,29 +12,74 @@ const PAGES = [
   '/conciliacao',
   '/webhooks',
   '/configuracoes',
-  '/estados',
 ];
 
-test.describe('Fita — validação visual, responsividade e fluxos ponta a ponta', () => {
-  test('todas as 10 páginas + 404 carregam sem erros e sem overflow em 1440 e 390', async ({
+async function entrar(page: Page, email: string = E2E.seedEmail, senha: string = E2E.seedSenha) {
+  await page.goto('/login', { waitUntil: 'networkidle' });
+  await page.fill('#email', email);
+  await page.fill('#senha', senha);
+  await page.click('#btn-login');
+  await page.waitForURL('**/dashboard');
+}
+
+async function preencherCliente(page: Page) {
+  await page.fill('#cli-nome', 'Maria Souza');
+  await page.fill('#cli-email', 'maria@cliente.test');
+}
+
+test.describe('acesso', () => {
+  test('páginas internas redirecionam para o login sem sessão e a página Estados não existe', async ({
+    request,
+    page,
+  }) => {
+    for (const caminho of PAGES) {
+      const res = await request.get(caminho, { maxRedirects: 0 });
+      expect(res.status(), caminho).toBe(302);
+      expect(res.headers().location).toBe('/login');
+    }
+    expect((await request.get('/estados')).status()).toBe(404);
+    await page.goto('/login');
+    await expect(page.locator('body')).not.toContainText(/demo|modo teste|fita-demo/i);
+  });
+
+  test('login com a conta do seed, e-mail ou senha errados são recusados', async ({ page }) => {
+    await page.goto('/login', { waitUntil: 'networkidle' });
+    await page.fill('#email', E2E.seedEmail);
+    await page.fill('#senha', 'senha-errada-123');
+    await page.click('#btn-login');
+    await expect(page.locator('#auth-err')).toBeVisible();
+    await entrar(page);
+  });
+
+  test('cadastro de novo lojista', async ({ page }) => {
+    await page.goto('/cadastro', { waitUntil: 'networkidle' });
+    await page.fill('#nome-loja', 'Cafeteria Teste');
+    await page.fill('#email', `loja_${Date.now()}@fita.test`);
+    await page.fill('#senha', 'senha-forte-123');
+    await page.click('#btn-cadastro');
+    await page.waitForURL('**/dashboard');
+    await expect(page.locator('.brand-sub')).toContainText('Cafeteria Teste');
+  });
+});
+
+test.describe('layout', () => {
+  test('landing e páginas internas carregam sem erros nem overflow em 1440 e 390; 404 correto', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
-    const failedRequests: string[] = [];
-
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
-    page.on('requestfailed', (req) => failedRequests.push(`${req.method()} ${req.url()}`));
+    await entrar(page);
 
     for (const vp of [
       { width: 1440, height: 900 },
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(vp);
-      for (const path of PAGES) {
+      for (const path of ['/', ...PAGES]) {
         const res = await page.goto(path, { waitUntil: 'networkidle' });
         expect(res?.status(), `Status de ${path}`).toBe(200);
         const overflow = await page.evaluate(
@@ -41,142 +88,159 @@ test.describe('Fita — validação visual, responsividade e fluxos ponta a pont
         expect(overflow, `Overflow horizontal em ${path} @ ${vp.width}px`).toBe(false);
       }
     }
-
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
-    expect(failedRequests).toEqual([]);
 
     const res404 = await page.goto('/pagina-inexistente', { waitUntil: 'networkidle' });
     expect(res404?.status()).toBe(404);
     await expect(page.locator('.stamp')).toContainText('Não encontrada');
   });
+});
 
-  test('checkout cartão aprovado, recusado, 12×, 50/50, Pix e boleto', async ({ page }) => {
-    await page.goto('/checkout', { waitUntil: 'networkidle' });
-
-    // Cartão recusado 4000...0002
-    await page.fill('#card-num', '4000 0000 0000 0002');
-    await page.click('#btn-pagar');
-    await expect(page.locator('#pay-error')).toHaveClass(/show/);
-    await expect(page.locator('#receipt')).toHaveAttribute('data-state', 'previa');
-
-    // Cartão 12× aprovado
-    await page.fill('#card-num', '4242 4242 4242 4242');
-    await page.selectOption('#parcelas', '12');
-    await page.click('#btn-pagar');
-    await expect(page.locator('#receipt')).toHaveAttribute('data-state', 'impresso');
-    await expect(page.locator('#receipt-stamp')).toContainText('Aprovado');
-
-    // Cartão 50% + 50%
-    await page.selectOption('#parcelas', 'metade');
-    await page.click('#btn-pagar');
-    await expect(page.locator('#receipt')).toHaveAttribute('data-state', 'impresso');
-    await expect(page.locator('#rc-lines')).toContainText('Os outros 50%');
-
-    // Pix com desconto 5%
-    await page.click('.pay-tab[data-tab="pix"]');
-    await expect(page.locator('#resumo-total')).toContainText('142,41');
-    await page.click('#btn-pagar');
-    await expect(page.locator('#pix-ok')).toBeVisible();
-    await expect(page.locator('#receipt-stamp')).toContainText('Aprovado');
-
-    // Boleto
-    await page.click('.pay-tab[data-tab="boleto"]');
-    await page.click('#btn-pagar');
-    await expect(page.locator('#receipt-stamp')).toContainText('Gerado');
+test.describe('pagamentos com provedores de teste', () => {
+  test.beforeEach(async ({ page }) => {
+    await entrar(page);
   });
 
-  test('guard de produção bloqueia cobrança na UI e na API', async ({ page, request }) => {
-    await page.goto('/checkout', { waitUntil: 'networkidle' });
-    await page.click('.mode-switch .mode-prod');
-    await expect(page.locator('#modal-prod')).toHaveClass(/open/);
-    await page.click('#confirm-prod');
-    await expect(page.locator('.guard-banner').first()).toHaveClass(/show/);
-
-    await page.click('#btn-pagar');
-    await expect(page.locator('#modal-guard')).toHaveClass(/open/);
-
-    // Volta para teste
-    await page.click('#modal-guard [data-close-modal]');
-    await page.click('.mode-switch .mode-test');
-
-    // Guard no servidor (API)
-    const apiRes = await request.post('/api/checkout', {
-      data: { metodo: 'pix', valorCentavos: 14990, clientMode: 'producao' },
-    });
-    expect(apiRes.status()).toBe(403);
-    const json = (await apiRes.json()) as { guardBlocked?: boolean };
-    expect(json.guardBlocked).toBe(true);
-  });
-
-  test('faturas: filtros, gaveta de recibo e exportação CSV', async ({ page, request }) => {
-    await page.goto('/faturas', { waitUntil: 'networkidle' });
-    await page.click('[data-filtro="pendente"]');
-    await expect(page.locator('#faturas-body tr:not([hidden])')).toHaveCount(2);
-
-    await page.click('[data-filtro="todas"]');
-    await page.locator('#faturas-body tr').first().click();
-    await expect(page.locator('#drawer-recibo')).toHaveClass(/open/);
-    await page.keyboard.press('Escape');
-
-    const csvRes = await request.get('/api/faturas/export.csv');
-    expect(csvRes.status()).toBe(200);
-    const csvText = await csvRes.text();
-    expect(csvText).toContain('INV-2026-1208');
-  });
-
-  test('reembolso parcial e total com motivo obrigatório', async ({ page }) => {
-    await page.goto('/reembolso', { waitUntil: 'networkidle' });
-
-    // Sem motivo -> erro inline
-    await page.click('#btn-emitir');
-    await expect(page.locator('#f-motivo')).toHaveClass(/invalid/);
-
-    // Reembolso parcial com motivo
-    await page.click('[data-tipo="parcial"]');
-    await page.fill('#inp-valor', '20.00');
-    await page.selectOption('#sel-motivo', 'Arrependimento');
-    await page.click('#btn-emitir');
-    await expect(page.locator('#modal-confirmar')).toHaveClass(/open/);
-    await page.click('#btn-confirmar-reemb');
-    await expect(page.locator('#r-stamp')).toContainText('Reembolsado');
-  });
-
-  test('conciliação: resolve divergência R$ 140,00 para 100% e exporta CSV', async ({
+  test('Pix: gera o QR, só confirma depois que o Mercado Pago aprova e o webhook/consulta chega', async ({
     page,
     request,
   }) => {
-    await page.goto('/conciliacao', { waitUntil: 'networkidle' });
-    await expect(page.locator('#k-pct')).toContainText('99,7%');
-    await page.click('[data-resolver-id="ext_mp_boleto"]');
-    await expect(page.locator('#modal-resolver')).toHaveClass(/open/);
-    await page.click('#btn-confirmar-resolver');
-    await page.waitForLoadState('networkidle');
-    await expect(page.locator('#k-pct')).toContainText('100%');
-    await expect(page.locator('#k-bar i.amb')).toHaveCount(0);
+    await page.goto('/checkout?produto=produto-avulso', { waitUntil: 'networkidle' });
+    await page.click('.pay-tab[data-tab="pix"]');
+    await preencherCliente(page);
+    await page.click('#btn-pagar');
+    await expect(page.locator('#pix-copia')).not.toBeEmpty();
+    await expect(page.locator('#qr-box svg')).toBeVisible();
+    await expect(page.locator('#pix-ok')).toBeHidden();
 
-    const csvRes = await request.get('/api/conciliacao/export.csv');
-    expect(csvRes.status()).toBe(200);
-    expect(await csvRes.text()).toContain('100% conciliado');
+    const pagamentos = (await (await request.get(`${CONTROLE}/mp/pagamentos`)).json()) as Array<{
+      id: number;
+      status: string;
+    }>;
+    const ultimo = pagamentos.at(-1);
+    expect(ultimo?.status).toBe('pending');
+    await request.post(`${CONTROLE}/mp/aprovar?id=${ultimo?.id}`);
+    await expect(page.locator('#pix-ok')).toBeVisible({ timeout: 15_000 });
   });
 
-  test('webhooks: reenvia evento 500 → 200 e incrementa tentativas 3 → 4', async ({ page }) => {
+  test('boleto exige CPF e endereço e mostra a linha digitável do provedor', async ({ page }) => {
+    await page.goto('/checkout?produto=produto-avulso', { waitUntil: 'networkidle' });
+    await page.click('.pay-tab[data-tab="boleto"]');
+    await preencherCliente(page);
+    await page.click('#btn-pagar');
+    await expect(page.locator('#f-cpf')).toHaveClass(/invalid/);
+
+    await page.fill('#cli-cpf', '529.982.247-25');
+    await page.fill('#cli-cep', '01310-100');
+    await page.fill('#cli-rua', 'Av. Paulista');
+    await page.fill('#cli-numero', '1000');
+    await page.fill('#cli-bairro', 'Bela Vista');
+    await page.fill('#cli-cidade', 'São Paulo');
+    await page.fill('#cli-uf', 'SP');
+    await page.click('#btn-pagar');
+    await expect(page.locator('#linha-digitavel')).not.toBeEmpty();
+  });
+
+  test('cartão 3×: redireciona ao checkout hospedado e a fatura só vira paga com webhook assinado da Stripe', async ({
+    page,
+    request,
+  }) => {
+    await page.route('https://checkout.stripe.test/**', (rota) =>
+      rota.fulfill({ contentType: 'text/html', body: '<h1>Checkout hospedado</h1>' }),
+    );
+    await page.goto('/checkout?produto=produto-avulso', { waitUntil: 'networkidle' });
+    await preencherCliente(page);
+    await page.selectOption('#parcelas', '3');
+    await page.click('#btn-pagar');
+    await page.waitForURL('https://checkout.stripe.test/**');
+
+    const sessoes = (await (await request.get(`${CONTROLE}/stripe/sessoes`)).json()) as Array<{
+      id: string;
+      metadata: Record<string, string>;
+    }>;
+    const sessao = sessoes.at(-1);
+    expect(sessao?.metadata.parcela).toBeTruthy();
+
+    const corpo = JSON.stringify({
+      id: `evt_e2e_${Date.now()}`,
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: sessao?.id,
+          mode: 'payment',
+          payment_status: 'paid',
+          payment_intent: 'pi_e2e',
+          metadata: sessao?.metadata,
+        },
+      },
+    });
+    const semAssinatura = await request.post('/webhooks/stripe', {
+      data: corpo,
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(semAssinatura.status()).toBe(400);
+    const valido = await request.post('/webhooks/stripe', {
+      data: corpo,
+      headers: {
+        'content-type': 'application/json',
+        'stripe-signature': assinarStripe(corpo, E2E.stripeWebhook),
+      },
+    });
+    expect(valido.status()).toBe(200);
+
+    await page.goto('/faturas', { waitUntil: 'networkidle' });
+    await expect(page.locator('#faturas-body tr').first()).toContainText(/parcial/i);
+  });
+
+  test('webhooks: lista eventos recebidos e a configuração mostra integrações sem expor segredos', async ({
+    page,
+  }) => {
     await page.goto('/webhooks', { waitUntil: 'networkidle' });
-    await page.click('[data-reenviar="evt_9f2ce"]');
-    await page.waitForLoadState('networkidle');
-    const row = page.locator('tr[data-ev-id="evt_9f2ce"]');
-    await expect(row).toContainText('200 OK');
-    await expect(row).toContainText('4');
+    await expect(page.locator('body')).toContainText('checkout.session.completed');
+    await page.goto('/configuracoes', { waitUntil: 'networkidle' });
+    const html = await page.content();
+    expect(html).not.toContain(E2E.stripeWebhook);
+    expect(html).not.toContain('sk_test_e2e_descartavel');
   });
+});
 
-  test('auth: cadastro de novo lojista e isolamento de conta', async ({ page }) => {
-    const email = `loja_${Date.now()}@fita.exemplo`;
+test.describe('recuperação de senha por e-mail', () => {
+  test('o link chega por SMTP, redefine a senha e a nova senha entra', async ({
+    page,
+    request,
+  }) => {
+    const email = `recuperar_${Date.now()}@fita.test`;
     await page.goto('/cadastro', { waitUntil: 'networkidle' });
-    await page.fill('#nome-loja', 'Cafeteria Teste');
+    await page.fill('#nome-loja', 'Loja Recuperar');
     await page.fill('#email', email);
-    await page.fill('#senha', 'senha-forte-123');
+    await page.fill('#senha', 'senha-original-1');
     await page.click('#btn-cadastro');
     await page.waitForURL('**/dashboard');
-    await expect(page.locator('.brand-sub')).toContainText('Cafeteria Teste');
+    await page.context().clearCookies();
+
+    await page.goto('/recuperar', { waitUntil: 'networkidle' });
+    await page.fill('#email', email);
+    await page.click('button[type="submit"]');
+    await expect(page.locator('#auth-ok')).toBeVisible();
+    await expect(page.locator('#auth-ok')).not.toContainText('token');
+
+    const emails = (await (await request.get(`${CONTROLE}/emails`)).json()) as Array<{
+      para: string;
+      texto: string;
+    }>;
+    const link = /https?:\/\/\S+\/redefinir\?token=[0-9a-f]+/.exec(
+      emails.filter((e) => e.para === email).at(-1)?.texto ?? '',
+    )?.[0];
+    expect(link).toBeTruthy();
+
+    await page.goto(
+      new URL(new URL(link ?? '').pathname + new URL(link ?? '').search, E2E.appUrl).toString(),
+      { waitUntil: 'networkidle' },
+    );
+    await page.fill('#senha', 'senha-nova-segura-2');
+    await page.click('button[type="submit"]');
+    await page.waitForURL('**/login');
+    await entrar(page, email, 'senha-nova-segura-2');
   });
 });
