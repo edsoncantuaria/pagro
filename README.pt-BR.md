@@ -3,14 +3,16 @@
 <h1>FITA</h1>
 
 <p><strong>Eu recebo. Eu concilio. Eu comprovo.</strong><br>
-Starter reutilizável de pagamentos que unifica <strong>Stripe</strong> (cartão e assinaturas) e <strong>Mercado Pago</strong> (Pix e boleto) em um único modelo em Cloudflare Workers + D1 — com guard rígido de modo teste/sandbox.</p>
+Base reutilizável de pagamentos que unifica <strong>Stripe</strong> (cartão e assinaturas) e <strong>Mercado Pago</strong> (Pix e boleto) em um único modelo em Cloudflare Workers + D1.</p>
 
 <p>
   <a href="README.md">English</a> ·
   <a href="README.es.md">Español</a>
 </p>
 
-![Fita demo preview](docs/assets/preview.gif)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1-F38020?style=flat-square)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-0B0F14?style=flat-square)
 
 </div>
 
@@ -18,57 +20,138 @@ Starter reutilizável de pagamentos que unifica <strong>Stripe</strong> (cartão
 
 ## O que é
 
-A **Fita** é um starter completo de pagamentos construído com **Cloudflare Workers + D1 + Hono + Drizzle ORM**. Vendas, faturas numeradas, parcelas, assinaturas, reembolsos, entregas de webhook e conciliação diária vivem sob o mesmo modelo — seja o pagamento feito na Stripe (cartão) ou no Mercado Pago (Pix ou boleto).
+A **Fita** é um app de cobrança full-stack em **Cloudflare Workers + D1 + Hono + Drizzle ORM**. Modela vendas, faturas numeradas, parcelas, assinaturas, reembolsos, entregas de webhook e conciliação de extratos em um só schema, seja o pagamento por cartão (Stripe ou Mercado Pago), Pix ou boleto (Mercado Pago).
 
-Visual **papel em primeiro lugar**: papel-bobina `#ECE5D1`, cards e recibos `#F6F2E7`, tinta `#0B0F14`, verde-carimbo `#14663D` como único acento, fontes auto-hospedadas (`Archivo` + `Spline Sans Mono`), zero CDN e a interação-assinatura onde a fita imprime linha a linha e bate o carimbo `APROVADO`.
+O dinheiro só se move pelas APIs reais dos provedores. Um pagamento só vira `paga` depois de um **webhook assinado** ou depois que a Fita **consulta o provedor** e ele confirma. Dados de cartão nunca passam pela Fita: o cartão é pago no checkout hospedado do provedor.
+
+A identidade visual segue a gramática **papel em primeiro lugar**: fita de recibo térmico, fontes `Archivo` + `Spline Sans Mono` auto-hospedadas, zero CDN em runtime.
 
 ## O que não é
 
-- **Não cobra dinheiro real**: o guard (`src/billing/guard.ts`) exige `APP_ENV=test` explícito e bloqueia chaves `sk_live_`, `rk_live_` e `APP_USR-`.
-- **Não é ERP contábil nem emissor de NF-e/NFS-e**.
-- **Não faz split de marketplace**.
-- **Os valores exibidos são de demonstração** (loja fictícia *Papelaria Aurora*), configuráveis em `config/planos.json` e `config/taxas.json`.
+- Não é ERP contábil nem emissor de nota fiscal (NF-e/NFS-e).
+- Não é motor de split de marketplace.
+- Não é cofre de cartões: nunca guarda nem vê o número do cartão.
 
-## Início rápido
+## Início rápido (local)
 
 ```bash
 npm ci
-npm run db:migrate:local
-npm run seed
-npm run dev
+cp .dev.vars.example .dev.vars        # preencha as variáveis que for usar (veja abaixo)
+npm run db:migrate:local              # aplica drizzle/*.sql no D1 local
+SEED_EMAIL=voce@exemplo.com SEED_PASSWORD='escolha-uma-senha' npm run seed   # opcional
+npm run dev                           # http://127.0.0.1:8788
 ```
 
-Saída esperada:
+O `npm run seed` é opcional e só mexe no banco **local**: cria uma conta de lojista com o e-mail e a senha que você passar no ambiente, mais dois produtos de exemplo. Sem ele, crie sua conta em `/cadastro`.
 
-```text
-Seed local concluído (Papelaria Aurora — dados de demonstração).
-Ready on http://127.0.0.1:8788
-```
+## Configuração
 
-Credenciais demo do seed (nunca exibidas na tela): `aurora@demo.fita.app` / `fita-demo`.
-Cartões de teste: `4242 4242 4242 4242` (aprova) e `4000 0000 0000 0002` (recusa).
+Toda variável é lida do ambiente do Worker. Localmente use `.dev.vars` (fora do git); em produção, `wrangler secret put <NOME>`. O `.env.example` / `.dev.vars.example` lista só os nomes.
 
-## Como testar
+| Variável | Obrigatória | Função |
+|---|---|---|
+| `APP_URL` | recomendada | Origem pública (`https://pagamentos.exemplo.com`), usada nas URLs de retorno/webhook e nos links dos e-mails. Sem ela, usa a origem da requisição. |
+| `CARD_PROVIDER` | não | `stripe` (padrão) ou `mercadopago`: quem cobra o cartão. |
+| `STRIPE_SECRET_KEY` | com Stripe | Chave `sk_…` ou restrita `rk_…`. |
+| `STRIPE_WEBHOOK_SECRET` | com Stripe | Segredo de assinatura `whsec_…` do endpoint de webhook. |
+| `MP_ACCESS_TOKEN` | com Mercado Pago | Access token da sua aplicação no Mercado Pago. |
+| `MP_WEBHOOK_SECRET` | com Mercado Pago | Assinatura secreta das notificações. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | sim | Conta SMTP usada na recuperação de senha. Porta `465` = TLS implícito; as demais usam STARTTLS. |
+| `STRIPE_API_BASE`, `MP_API_BASE` | não | Trocam a URL base da API do provedor (usadas só pelos testes automatizados). |
+| `SEED_EMAIL`, `SEED_PASSWORD` | não | Lidas só pelo `npm run seed`. |
 
-O mesmo comando rodado no CI (`.github/workflows/ci.yml`):
+Sem as variáveis de um provedor, tudo que depende dele responde **503** citando os nomes que faltam (`/health` mostra quais integrações estão configuradas, nunca os segredos). Sem SMTP, a recuperação de senha falha de forma visível: nunca diz que enviou sem enviar.
+
+### Onde obter cada credencial
+
+- **Stripe**: Dashboard → *Developers → API keys* → *Secret key* (ou chave restrita com escrita em Checkout Sessions, Refunds, Subscriptions e Invoices e leitura em PaymentIntents). Depois *Developers → Webhooks → Add endpoint*: URL `https://<seu-dominio>/webhooks/stripe`, eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`. Copie o *Signing secret* (`whsec_…`) para `STRIPE_WEBHOOK_SECRET`. Use chaves `sk_test_…` para testar e troque por `sk_live_…` ao entrar em produção.
+- **Mercado Pago**: *Suas integrações* → criar aplicação → *Credenciais* → *Access Token* (`TEST-…` para testes, token de produção para valer). Na página *Webhooks* da aplicação, informe a URL `https://<seu-dominio>/webhooks/mercadopago` para o tópico *Pagamentos* e copie a *Assinatura secreta* para `MP_WEBHOOK_SECRET`. O Pix exige uma chave Pix cadastrada na conta dona do token. O boleto exige CPF e endereço do pagador (o checkout pede).
+- **SMTP**: qualquer provedor (seu host de e-mail, Amazon SES, Brevo, Mailgun…): host, porta, usuário, senha e um remetente `From` autorizado na conta.
+
+## Deploy na Cloudflare
 
 ```bash
-npm run check
+npx wrangler login
+npx wrangler d1 create fita-db
 ```
+
+O `d1 create` imprime um `database_id`. Cole-o no `wrangler.jsonc` como `"database_id"` dentro da entrada de `d1_databases` (o arquivo vem sem id de propósito; não commite um id que não seja seu). Depois:
+
+```bash
+npx wrangler d1 migrations apply fita-db --remote
+npx wrangler secret put APP_URL
+npx wrangler secret put STRIPE_SECRET_KEY
+npx wrangler secret put STRIPE_WEBHOOK_SECRET
+npx wrangler secret put MP_ACCESS_TOKEN
+npx wrangler secret put MP_WEBHOOK_SECRET
+npx wrangler secret put SMTP_HOST
+npx wrangler secret put SMTP_PORT
+npx wrangler secret put SMTP_USER
+npx wrangler secret put SMTP_PASS
+npx wrangler secret put SMTP_FROM
+npx wrangler deploy
+```
+
+Pule os segredos do provedor que você não usa (e defina `CARD_PROVIDER=mercadopago` se o cartão passar pelo Mercado Pago). Após o primeiro deploy, cadastre as duas URLs de webhook nos painéis dos provedores. Confira `https://<seu-dominio>/health`.
+
+## Funcionalidades
+
+- **Checkout (`/checkout`)**: cartão na página hospedada do provedor (à vista, 2–12× sem juros ou 50% agora + 50% depois), Pix com copia e cola + QR e desconto configurável, boleto com a linha digitável do provedor. O preço sempre vem do produto no banco. Parcelamento e pagamento parcial são um *carnê* gerido pela Fita: cada parcela é uma cobrança real separada, a primeira no checkout e as demais em `/checkout?parcela=<id>`.
+- **Assinaturas (`/planos`)**: produtos recorrentes no Stripe Checkout; pausar, retentar, reativar e cancelar no fim do ciclo; cada ciclo pago é registrado uma única vez.
+- **Faturas e recibos (`/faturas`)**: filtros, gaveta do recibo, download `.txt` e exportação CSV.
+- **Reembolsos (`/reembolso`)**: total ou parcial, motivo obrigatório, distribuído pelas parcelas pagas via API de reembolso do provedor.
+- **Conciliação (`/conciliacao`)**: compara o que a Fita registrou como pago com o que Stripe e Mercado Pago informam no mês, aponta divergências e permite resolvê-las com motivo (valores nunca são sobrescritos); exportações CSV e contábil.
+- **Webhooks (`/webhooks`)**: `/webhooks/stripe` (`Stripe-Signature`, janela de 5 minutos) e `/webhooks/mercadopago` (`x-signature`) assinados, comparação em tempo constante, chave de idempotência por evento, reenvio de entregas com falha.
+- **Autenticação**: PBKDF2-SHA256 (100.000 iterações), cookies `HttpOnly`, rate limit, isolamento por lojista, link de redefinição de uso único enviado por SMTP (o token nunca volta ao navegador).
+
+## O que valida
+
+| Comportamento | Arquivo de teste |
+|---|---|
+| Webhooks assinados nas rotas reais (sem assinatura, inválida ou expirada é rejeitada; válida baixa parcela e fatura; reenvio é no-op) | [test/unit/webhooks-rotas.test.ts](test/unit/webhooks-rotas.test.ts) |
+| Checkout contra servidores falsos de Stripe/Mercado Pago: cartão hospedado, Pix, boleto, 2–12×, 50%+50%, pagamento do restante, reembolsos, falha do provedor | [test/unit/checkout-parcelas.test.ts](test/unit/checkout-parcelas.test.ts) |
+| Recuperação de senha com SMTP falso (token só no e-mail, 503 sem SMTP, nenhum token sobra em falha) e o cliente SMTP | [test/unit/recuperacao-senha.test.ts](test/unit/recuperacao-senha.test.ts) |
+| Assinaturas e conciliação contra os provedores | [test/unit/assinaturas-conciliacao.test.ts](test/unit/assinaturas-conciliacao.test.ts) |
+| Idempotência de webhooks em banco SQLite real | [test/unit/idempotencia.test.ts](test/unit/idempotencia.test.ts) |
+| Centavos, taxas, configuração por ambiente, CPF/CEP, limites de reembolso, PBKDF2 | [test/unit/money-validacoes.test.ts](test/unit/money-validacoes.test.ts) |
+| HMAC, CRC16 do Pix, resumo de conciliação | [test/unit/webhooks-conciliacao.test.ts](test/unit/webhooks-conciliacao.test.ts) |
+| Fluxos no navegador: login, cadastro, Pix aprovado, boleto, cartão hospedado + webhook assinado, recuperação de senha, layout em 1440px e 390px | [test/e2e/fita.spec.ts](test/e2e/fita.spec.ts) |
+
+Os testes automatizados nunca chamam um provedor real: `test/support/` tem dublês em processo de Stripe, Mercado Pago e de um servidor SMTP, acessados por `STRIPE_API_BASE`, `MP_API_BASE` e `SMTP_*`. O código da aplicação não tem modo de simulação.
 
 ## Capturas
 
-| Landing | Receitas | Checkout |
+| Landing | Painel | Checkout |
 |---|---|---|
-| ![Landing](docs/screenshots/01-landing.png) | ![Dashboard](docs/screenshots/02-dashboard.png) | ![Checkout](docs/screenshots/03-checkout.png) |
+| ![Landing](docs/screenshots/01-landing.png) | ![Painel](docs/screenshots/02-dashboard.png) | ![Checkout](docs/screenshots/03-checkout.png) |
 
-| Conciliação | Webhooks | Mobile (390px) |
-|---|---|---|
-| ![Conciliação](docs/screenshots/07-conciliacao.png) | ![Webhooks](docs/screenshots/08-webhooks.png) | ![Mobile](docs/screenshots/mobile-dashboard.png) |
+## Como testar
 
-## Documentação adicional
+O mesmo pipeline que o CI roda em clone limpo:
 
-- [Decisões de arquitetura e código limpo](docs/decisions.md)
-- [Revisão e rubrica](docs/revisao.md)
-- [Guia de reaproveitamento para novos projetos](docs/guia-reaproveitamento.md)
-- [Changelog](CHANGELOG.md) · [Segurança](SECURITY.md) · [Licença MIT](LICENSE)
+```bash
+npm ci && npm run check && npm test && npm run test:e2e
+```
+
+(`npm run check` já inclui lint, formatação, typecheck, testes unitários, E2E e o build seco.)
+
+## Requisitos
+
+- Node.js 24+ e npm 10+ (`node:sqlite` é usado pelo banco dos testes)
+- Chromium do Playwright (testes E2E e capturas)
+
+## Decisões e guias
+
+- [Decisões de arquitetura e de produção](docs/decisions.md)
+- [Rubrica de revisão](docs/revisao.md)
+- [Guia de reaproveitamento](docs/guia-reaproveitamento.md)
+
+## Perguntas frequentes
+
+- **A Fita processa dinheiro real?** Sim, quando você configura credenciais de produção dos provedores. Nada no código bloqueia nem simula cobranças.
+- **E se um webhook chegar duas vezes?** `webhook_events.idempotency_key` evita efeito duplicado depois que o evento respondeu HTTP 200.
+- **Como mudo preços e taxas?** Produtos são criados em `/planos`; taxas e desconto Pix em `/configuracoes` (padrões em `config/taxas.json`).
+
+## Contribuição, licença e privacidade
+
+Veja [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) e [LICENSE](LICENSE) (MIT). Sem analytics, sem CDN externo, sem telemetria.

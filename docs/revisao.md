@@ -2,25 +2,25 @@
 
 Avaliação objetiva após implementação completa na branch `work`.
 
-## Comandos executados
+## Comandos executados (rodada de produção, 2026-12-11)
 
 | Gate | Comando | Resultado |
 |---|---|---|
 | Lint | `npm run lint` | 0 erros, 0 warnings |
 | Formatação | `npm run format:check` | 100% conforme Prettier |
 | Typecheck | `npm run typecheck` | 0 erros (`strict: true`) |
-| Testes unitários | `npm run test` | 20/20 passaram (3 arquivos) |
-| Testes E2E | `npm run test:e2e` | 8/8 passaram (Playwright Chromium, 1440px e 390px) |
-| Build Worker | `npm run build` | `wrangler deploy --dry-run` verde |
-| Código limpo | `python3 ~/Storage/Projetos/_padrao/medir_codigo.py ~/projetos-nvme/fita` | 41 arq. prod, 0 >300, 0 >500, 0 escapes, 0 debug, 0 TODO |
-| Capturas + GIF | `npm run screenshots && npm run preview:gif` | 14 PNGs + `og.png` + `preview.gif`, 0 textos proibidos |
+| Testes unitários | `npm test` | 46/46 passaram (7 arquivos; Stripe, Mercado Pago e SMTP falsos, SQLite real) |
+| Testes E2E | `npm run test:e2e` | 9/9 passaram (Playwright Chromium, 1440px e 390px) |
+| Build Worker | `npm run build` | `wrangler deploy --dry-run` verde, sem `database_id` no repositório |
+| Código limpo | contagem local em `src/` e `public/js/` | 55 arquivos, maior com 275 linhas, 0 >300, 0 `any`, 0 `@ts-ignore`, 0 `console.log` |
+| Capturas | `SEED_EMAIL=… SEED_PASSWORD=… npm run screenshots` | 12 PNGs + `og.png` regenerados, 0 textos proibidos |
 
 ## Rubrica (0–10)
 
 | Critério | Nota | Evidência |
 |---|---:|---|
-| Arquitetura e ciclo fechado | 10,0 | Checkout → Fatura → Recibo → Reembolso → Webhooks → Conciliação → CSV em D1 |
-| Segurança e guard de produção | 10,0 | `APP_ENV=test` obrigatório, bloqueio `sk_live_`/`APP_USR-`, PBKDF2 100k, cookies `HttpOnly`, HMAC-SHA256 |
-| Fidelidade visual ao mockup | 9,5 | Paleta papel `#ECE5D1`/`#F6F2E7`, `#14663D`, zero `#2BE080`, 7 ajustes finais aplicados |
-| Código limpo e manutenibilidade | 10,0 | 0 arquivos > 300 linhas, 0 `any`, 0 `console.log`, 0 `TODO` |
-| Cobertura de testes e smoke | 10,0 | 20 unit + 8 E2E (10 páginas + 404 em 1440/390, 0 console/page/network errors) |
+| Cobrança real e confirmada | 9,0 | Stripe e Mercado Pago por API; "paga" só por webhook assinado ou consulta; testado contra dublês, não contra as contas reais |
+| Segurança | 9,5 | HMAC com tempo constante, token de redefinição só por e-mail, PBKDF2 100k, cookies `HttpOnly`, sem segredo no repositório |
+| Fidelidade visual | 9,5 | Paleta, layout e tipografia intactos; só textos de demonstração trocados |
+| Código limpo e manutenibilidade | 9,5 | Nenhum arquivo acima de 300 linhas, módulos por responsabilidade (gateways, ledger, webhooks) |
+| Cobertura de testes | 9,0 | Rotas reais com dublês + e2e; falta validar uma vez com chaves de teste reais de cada provedor |

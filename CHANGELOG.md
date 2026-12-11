@@ -2,6 +2,29 @@
 
 Todas as mudanças relevantes da **Fita** são documentadas aqui.
 
+## [1.1.0] — 2026-12-11
+
+Rodada de produção: a Fita deixa de ser vitrine e passa a cobrar de verdade, sem mudar o visual.
+
+### Adicionado
+- **Stripe real**: checkout hospedado (`mode=payment` e `mode=subscription`), consulta de sessão, reembolso com chave de idempotência, pausa/retentativa/cancelamento de assinatura e soma de recebimentos para conciliação (`src/billing/gateways/stripe.ts`).
+- **Mercado Pago real**: Pix e boleto por `POST /v1/payments`, preferência de cartão (`CARD_PROVIDER=mercadopago`), consulta, estorno e busca de pagamentos (`src/billing/gateways/mercadopago.ts`).
+- **Parcelamento 2–12× e pagamento parcial (50% + 50%)** como carnê gerido pela Fita: cada parcela é uma cobrança real; o restante é pago em `/checkout?parcela=<id>`.
+- **Webhooks assinados com efeito real**: `Stripe-Signature` e `x-signature` do Mercado Pago, comparação em tempo constante, rejeição sem assinatura válida, idempotência por evento e atualização de parcela, fatura, venda e assinatura.
+- **Recuperação de senha por SMTP real** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) via `cloudflare:sockets`; sem SMTP a API responde 503 e nunca finge sucesso; o token só viaja no e-mail.
+- **Conciliação real**: `POST /api/conciliacao/sincronizar` compara o pago na Fita com Stripe e Mercado Pago; resolver exige motivo e não sobrescreve valores.
+- Migração `drizzle/0001_producao.sql`, `/health` com o estado das integrações (sem segredos), `.dev.vars.example`.
+- Seed opcional e explícito (`npm run seed`) com `SEED_EMAIL`/`SEED_PASSWORD`; infraestrutura de testes com dublês de Stripe, Mercado Pago, SMTP e D1 em `test/support/`.
+
+### Alterado
+- Recibos sem texto de demonstração; dashboard calculado dos dados reais (sem métricas ou meta fixas); páginas internas exigem sessão.
+- `database_id` do D1 removido do `wrangler.jsonc`: criar com `wrangler d1 create` e colar (README).
+- Migrações passam a ser aplicadas com `wrangler d1 migrations apply`; `schema.sql` removido.
+- README em inglês, português e espanhol com variáveis, origem das credenciais e deploy; sem credencial de demo.
+
+### Removido
+- Guard de sandbox (`APP_ENV=test`), `SimuladorProvider`, gerador local de Pix/boleto, validação de cartão/Luhn, pró-rata do plano do lojista, chaves de exemplo, conta demo pública, página `/estados`, modo teste/produção na interface, `config/planos.json`, GIF e capturas de demonstração.
+
 ## [1.0.0] — 2026-12-09
 
 ### Adicionado

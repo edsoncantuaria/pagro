@@ -1,37 +1,29 @@
 # Guia de Reaproveitamento — Fita
 
-A **Fita** foi desenhada para ser reutilizada como base de pagamentos em novos projetos (ex.: Quita, POS, Dia 20, Bancada).
+A **Fita** foi desenhada para ser reutilizada como base de pagamentos em novos projetos.
 
-## 1. Presets de configuração por loja
+## 1. Configuração por loja
 
-Edite os dois arquivos em `config/`:
-
-- `config/planos.json`: defina os planos do lojista (`planosLojista`) e os produtos iniciais (`produtosDemo`) em centavos inteiros.
-- `config/taxas.json`: ajuste `cartaoPct`, `cartaoFixaCentavos`, `pixPct`, `boletoPct` e `descontoPixPct`.
+- Taxas e desconto Pix: padrões em `config/taxas.json` (`cartaoPct`, `cartaoFixaCentavos`, `pixPct`, `boletoPct`, `descontoPixPct`); cada lojista ajusta em `/configuracoes`.
+- Produtos e planos: cadastrados em `/planos` (preço em centavos inteiros; `ciclo` `mês` para recorrente).
 
 ## 2. Banco D1 e migrações
 
-1. Atualize `database_name` e `database_id` em `wrangler.jsonc`.
-2. Rode a migração inicial:
+1. Crie o banco e cole o id em `wrangler.jsonc`:
+
+```bash
+npx wrangler d1 create fita-db
+```
+
+2. Aplique as migrações (local e remoto):
 
 ```bash
 npm run db:migrate:local
+npx wrangler d1 migrations apply fita-db --remote
 ```
 
-3. Adapte `scripts/seed-data.json` para os dados fictícios da nova loja e rode `npm run seed`.
+3. Opcional, só local: `SEED_EMAIL=… SEED_PASSWORD=… npm run seed` cria uma conta e produtos de exemplo (`scripts/seed-data.json`).
 
-## 3. Credenciais de teste (nunca no git)
+## 3. Credenciais (nunca no git)
 
-Copie `.env.example` para `.dev.vars` (já no `.gitignore`) e informe chaves de teste reais apenas quando quiser testar contra a API sandbox da Stripe ou do Mercado Pago:
-
-```env
-APP_ENV=test
-STRIPE_MODE=test
-MP_MODE=test
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-MP_ACCESS_TOKEN=TEST-...
-MP_WEBHOOK_SECRET=...
-```
-
-Sem chaves reais de teste, a Fita opera automaticamente no `SimuladorProvider` determinístico, claramente rotulado como `MODO TESTE / SIMULAÇÃO`.
+Copie `.dev.vars.example` para `.dev.vars` (já no `.gitignore`) e preencha só os nomes que for usar; em produção use `wrangler secret put`. A lista completa e a origem de cada credencial estão no README.

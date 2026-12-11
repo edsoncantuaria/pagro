@@ -3,14 +3,12 @@
 <h1>FITA</h1>
 
 <p><strong>Recibo, concilio y compruebo.</strong><br>
-Starter reutilizable de pagos que unifica <strong>Stripe</strong> (tarjeta y suscripciones) y <strong>Mercado Pago</strong> (Pix y boleto) en Cloudflare Workers + D1 — con guardia estricta de modo prueba/sandbox.</p>
+Base reutilizable de pagos que unifica <strong>Stripe</strong> (tarjeta y suscripciones) y <strong>Mercado Pago</strong> (Pix y boleto) en Cloudflare Workers + D1.</p>
 
 <p>
   <a href="README.md">English</a> ·
   <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
-
-![Fita demo preview](docs/assets/preview.gif)
 
 </div>
 
@@ -18,22 +16,23 @@ Starter reutilizable de pagos que unifica <strong>Stripe</strong> (tarjeta y sus
 
 ## Qué es
 
-**Fita** unifica checkout de tarjeta (contado, cuotas 2–12× sin interés, 50%+50%), Pix con 5% de descuento y QR EMV, boleto con línea digitável válida (módulo 10/11), suscripciones con prorrateo, reembolsos con motivo obligatorio, monitor de webhooks con idempotencia HMAC-SHA256 y conciliación diaria con exportación CSV.
+**Fita** unifica checkout de tarjeta en la página alojada del proveedor (contado, 2–12× sin interés o 50% + 50%), Pix con QR, boleto, suscripciones, reembolsos con motivo obligatorio, webhooks firmados e idempotentes y conciliación con los extractos de Stripe y Mercado Pago. Un pago solo pasa a `paga` tras un webhook firmado o tras consultar al proveedor; la Fita nunca ve el número de la tarjeta.
 
 ## Inicio rápido
 
 ```bash
 npm ci
+cp .dev.vars.example .dev.vars
 npm run db:migrate:local
-npm run seed
 npm run dev
 ```
 
-Credenciales demo del seed: `aurora@demo.fita.app` / `fita-demo`.
+La lista completa de variables (`STRIPE_*`, `MP_*`, `SMTP_*`, `APP_URL`, `CARD_PROVIDER`), cómo obtener cada credencial y los comandos exactos de despliegue (`wrangler d1 create`, `wrangler d1 migrations apply`, `wrangler secret put`, `wrangler deploy`) están en [README.md](README.md). El seed es opcional y exige `SEED_EMAIL` y `SEED_PASSWORD` en el entorno.
+
 Validación completa (mismo comando del CI):
 
 ```bash
-npm run check
+npm ci && npm run check && npm test && npm run test:e2e
 ```
 
-Licencia [MIT](LICENSE). Todos los datos son ficticios (*Papelaria Aurora*) y no se procesa ningún cobro real.
+Licencia [MIT](LICENSE).

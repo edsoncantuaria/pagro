@@ -1,13 +1,13 @@
 # Política de Segurança
 
-## Escopo de cobrança
+## Escopo
 
-A **Fita** foi construída com um guard rígido (`src/billing/guard.ts`) que impede cobranças reais:
-
-- Qualquer cobrança ou reembolso exige `APP_ENV=test` explícito e modo `teste`.
-- Chaves Stripe `sk_live_` / `rk_live_` e tokens Mercado Pago `APP_USR-` são rejeitados antes de qualquer chamada externa.
-- Webhooks exigem assinatura HMAC-SHA256 válida (`Stripe-Signature` com janela de 5 minutos e `x-signature` do Mercado Pago).
-- Senhas são armazenadas com PBKDF2-SHA256 (100.000 iterações) e sessões usam cookies `HttpOnly` + `SameSite=Lax`.
+- Cobranças reais passam apenas pelas APIs da Stripe e do Mercado Pago; a Fita nunca recebe nem guarda número de cartão (checkout hospedado).
+- Segredos (`STRIPE_*`, `MP_*`, `SMTP_*`) vivem no ambiente do Worker (`wrangler secret put`) e nunca no repositório; `.env.example` e `.dev.vars.example` listam só nomes.
+- Webhooks exigem assinatura válida (`Stripe-Signature` com janela de 5 minutos e `x-signature` do Mercado Pago), comparada em tempo constante; sem assinatura válida o evento é rejeitado e nada é alterado.
+- O estado de um pagamento só muda por webhook assinado ou por consulta ao provedor; o valor cobrado vem do produto no banco.
+- Senhas usam PBKDF2-SHA256 (100.000 iterações); sessões usam cookies `HttpOnly` + `SameSite=Lax` (`Secure` em HTTPS); a redefinição de senha usa token de uso único com validade, enviado só por e-mail.
+- Dados de cada lojista são isolados por `lojista_id` em todas as consultas.
 
 ## Como reportar uma vulnerabilidade
 
