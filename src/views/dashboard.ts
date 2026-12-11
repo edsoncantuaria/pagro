@@ -1,80 +1,70 @@
 import { formatBrlCentavos, formatPct } from '../billing/money';
+import type { EstatisticasPainel } from '../dashboard/stats';
 import type { LojistaContext } from '../types';
 import { esc, renderAppShell, renderMetodoBadge } from './layout';
 
-export interface DashboardVendaRow {
-  id: string;
-  clienteNome: string;
-  itemNome: string;
-  metodoLabel: string;
-  status: string;
-  valorCentavos: number;
-  horaLabel: string;
-}
-
 export interface DashboardViewData {
   lojista: LojistaContext;
-  vendasRecentes: DashboardVendaRow[];
-  reembolsosQtd: number;
-  reembolsosCentavos: number;
-  extraVendasCentavos: number;
-  extraVendasQtd: number;
-  extraTaxasCentavos: number;
+  stats: EstatisticasPainel;
 }
 
-const SEMANA_DEMO = [
-  { dia: '03/dez', valor: 512000 },
-  { dia: '04/dez', valor: 584000 },
-  { dia: '05/dez', valor: 621000 },
-  { dia: '06/dez', valor: 498000 },
-  { dia: '07/dez', valor: 573000 },
-  { dia: '08/dez', valor: 609000 },
-  { dia: '09/dez', valor: 545000 },
-];
+/** Passo "redondo" (1, 2 ou 5 × 10^k centavos) para o eixo do gráfico. */
+function passoDoEixo(maximo: number): number {
+  const alvo = Math.max(maximo, 10_000) / 4;
+  const potencia = 10 ** Math.floor(Math.log10(alvo));
+  const base = [1, 2, 5, 10].find((m) => m * potencia >= alvo) ?? 10;
+  return base * potencia;
+}
+
+function valorCurto(centavos: number): string {
+  if (centavos >= 100_000) {
+    return `${(centavos / 100_000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}<span class="u"> mil</span>`;
+  }
+  return `R$ ${Math.round(centavos / 100)}`;
+}
+
+function rotuloEixo(centavos: number): string {
+  if (centavos === 0) return '0';
+  return centavos >= 100_000 ? `${centavos / 100_000} mil` : `R$ ${centavos / 100}`;
+}
 
 export function renderDashboardPage(data: DashboardViewData): string {
-  const isDemo = data.lojista.isDemo;
-  const bruto = (isDemo ? 4823000 : 0) + data.extraVendasCentavos;
-  const vendasQtd = (isDemo ? 312 : 0) + data.extraVendasQtd;
-  const taxas = (isDemo ? 184210 : 0) + data.extraTaxasCentavos;
-  const liquido = bruto - taxas;
-  const ticketMedio = vendasQtd > 0 ? Math.round(bruto / vendasQtd) : 0;
-  const aReceber = isDemo ? 394000 : 0;
-  const disponivel = Math.max(0, liquido - aReceber);
-  const mrr = isDemo ? 421400 : 0;
-  const assinantes = isDemo ? 86 : 0;
-  const metaCentavos = 6000000;
-  const metaPct = Math.min(100, Math.round((bruto / metaCentavos) * 100));
+  const { stats } = data;
+  const bruto = stats.brutoCentavos;
+  const taxas = stats.taxasCentavos;
+  const liquido = bruto - taxas - stats.reembolsosCentavos;
+  const ticketMedio = stats.vendasQtd > 0 ? Math.round(bruto / stats.vendasQtd) : 0;
+  const delta =
+    stats.variacaoPct === null
+      ? '<p class="kpi-delta muted mt8">sem mês anterior para comparar</p>'
+      : `<p class="kpi-delta ${stats.variacaoPct >= 0 ? 'up' : 'muted'} mt8">${stats.variacaoPct >= 0 ? '▲' : '▼'} ${formatPct(Math.abs(stats.variacaoPct))} vs. mês anterior</p>`;
 
-  const porMetodo = [
-    { metodo: 'Cartão', valor: isDemo ? 3148000 : 0, qtd: isDemo ? 201 : 0, pct: 65.3 },
-    { metodo: 'Pix', valor: isDemo ? 1275000 : 0, qtd: isDemo ? 87 : 0, pct: 26.4 },
-    { metodo: 'Boleto', valor: isDemo ? 400000 : 0, qtd: isDemo ? 24 : 0, pct: 8.3 },
-  ];
-
-  const topo = 800000;
-  const ticks = [0, 200000, 400000, 600000, 800000];
-  const milf = (c: number) =>
-    `${(c / 100000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}<span class="u"> mil</span>`;
-
+  const passo = passoDoEixo(Math.max(...stats.semana.map((d) => d.valorCentavos)));
+  const topo = passo * 4;
+  const ticks = [0, 1, 2, 3, 4].map((i) => i * passo);
+  const ultimo = stats.semana.length - 1;
   const chartHtml =
-    `<div class="chart-y">${ticks.map((t) => `<span style="bottom:${(t / topo) * 100}%">${t === 0 ? '0' : `${t / 100000} mil`}</span>`).join('')}</div>` +
+    `<div class="chart-y">${ticks.map((t) => `<span style="bottom:${(t / topo) * 100}%">${rotuloEixo(t)}</span>`).join('')}</div>` +
     `<div class="chart-plot">${ticks.map((t) => `<div class="gl${t === 0 ? ' zero' : ''}" style="bottom:${(t / topo) * 100}%"></div>`).join('')}` +
-    `<div class="bars">${SEMANA_DEMO.map((d, i) => {
-      const val = i === SEMANA_DEMO.length - 1 ? d.valor + data.extraVendasCentavos : d.valor;
-      const pctH = Math.min(100, (val / topo) * 100);
-      return `<div class="bar-col" title="${d.dia}: ${formatBrlCentavos(val)}"><span class="bar-val" style="animation-delay:${300 + i * 50}ms">${milf(val)}</span><div class="bar${i === SEMANA_DEMO.length - 1 ? ' hoje' : ''}" style="height:${pctH}%;animation-delay:${i * 50}ms"></div></div>`;
-    }).join('')}</div></div>` +
-    `<div class="chart-x">${SEMANA_DEMO.map((d) => `<span>${d.dia.replace('/dez', '')}</span>`).join('')}</div>`;
+    `<div class="bars">${stats.semana
+      .map((d, i) => {
+        const pctH = Math.min(100, (d.valorCentavos / topo) * 100);
+        return `<div class="bar-col" title="${esc(d.rotulo)}: ${esc(formatBrlCentavos(d.valorCentavos))}"><span class="bar-val" style="animation-delay:${300 + i * 50}ms">${valorCurto(d.valorCentavos)}</span><div class="bar${i === ultimo ? ' hoje' : ''}" style="height:${pctH}%;animation-delay:${i * 50}ms"></div></div>`;
+      })
+      .join('')}</div></div>` +
+    `<div class="chart-x">${stats.semana.map((d) => `<span>${esc(d.rotulo.replace(/\/.*/, ''))}</span>`).join('')}</div>`;
 
-  const total7d = SEMANA_DEMO.reduce((acc, d) => acc + d.valor, 0) + data.extraVendasCentavos;
+  const total7d = stats.semana.reduce((acc, d) => acc + d.valorCentavos, 0);
+  const primeiroDia = stats.semana[0]?.rotulo ?? '';
+  const ultimoDia = stats.semana[ultimo]?.rotulo ?? '';
   const statusTag = (st: string) => {
     if (st === 'aprovado') return '<span class="tag tag-ok">Aprovado</span>';
     if (st === 'pendente') return '<span class="tag tag-warn">Pendente</span>';
+    if (st === 'parcial') return '<span class="tag tag-warn">Parcial</span>';
     return '<span class="tag tag-bad">Reembolsado</span>';
   };
 
-  const vendasRows = data.vendasRecentes
+  const vendasRows = stats.vendasRecentes
     .map(
       (v) =>
         `<tr class="clicavel" tabindex="0" data-venda-id="${esc(v.id)}">` +
@@ -91,38 +81,34 @@ export function renderDashboardPage(data: DashboardViewData): string {
 
   const content = `
     <div class="grid grid-kpi">
-      <div class="card"><p class="kpi-label">Receita bruta · dez/26</p><p class="kpi-value" id="kpi-bruto">${esc(formatBrlCentavos(bruto))}</p><p class="kpi-delta up mt8">▲ 18,4% vs. nov/26</p></div>
+      <div class="card"><p class="kpi-label">Receita bruta · mês</p><p class="kpi-value" id="kpi-bruto">${esc(formatBrlCentavos(bruto))}</p>${delta}</div>
       <div class="card"><p class="kpi-label">Líquido (após taxas)</p><p class="kpi-value" id="kpi-liquido">${esc(formatBrlCentavos(liquido))}</p><p class="kpi-delta muted mt8" id="kpi-taxas">taxas ${esc(formatBrlCentavos(taxas))} (${esc(formatPct(bruto > 0 ? (taxas / bruto) * 100 : 0))})</p></div>
-      <div class="card"><p class="kpi-label">Vendas · ticket médio</p><p class="kpi-value" id="kpi-vendas">${vendasQtd} vendas</p><p class="kpi-delta muted mt8" id="kpi-ticket">ticket médio ${esc(formatBrlCentavos(ticketMedio))}</p></div>
-      <div class="card"><p class="kpi-label">MRR · assinantes</p><p class="kpi-value" id="kpi-mrr">${esc(formatBrlCentavos(mrr))}</p><p class="kpi-delta muted mt8" id="kpi-assin">${assinantes} ativos · Clube Aurora</p></div>
+      <div class="card"><p class="kpi-label">Vendas · ticket médio</p><p class="kpi-value" id="kpi-vendas">${stats.vendasQtd} vendas</p><p class="kpi-delta muted mt8" id="kpi-ticket">ticket médio ${esc(formatBrlCentavos(ticketMedio))}</p></div>
+      <div class="card"><p class="kpi-label">MRR · assinantes</p><p class="kpi-value" id="kpi-mrr">${esc(formatBrlCentavos(stats.mrrCentavos))}</p><p class="kpi-delta muted mt8" id="kpi-assin">${stats.assinantes} ativos</p></div>
     </div>
 
     <div class="grid grid-main mt16">
       <section class="card">
         <div class="card-head"><h3>Receita por dia</h3><span class="chip">últimos 7 dias</span></div>
-        <div class="chart" id="chart" role="img" aria-label="Receita por dia, de 03 a 09 de dezembro">${chartHtml}</div>
+        <div class="chart" id="chart" role="img" aria-label="Receita por dia, de ${esc(primeiroDia)} a ${esc(ultimoDia)}">${chartHtml}</div>
         <div class="legend mt16">
           <span>Cartão + Pix + boleto, por dia · hoje em verde</span>
           <span class="muted">Total dos 7 dias: <b style="color:var(--text)" id="total-7d">${esc(formatBrlCentavos(total7d))}</b></span>
         </div>
         <hr class="hr-perf">
         <p class="kpi-label">Receita por método no mês</p>
-        <div class="mixbar" id="mixbar" aria-hidden="true">${porMetodo.map((m) => `<i style="flex:${m.pct}"></i>`).join('')}</div>
-        <div class="mix-list" id="mix">${porMetodo.map((m) => `<span>${renderMetodoBadge(m.metodo)} <b>${esc(formatBrlCentavos(m.valor))}</b> <span class="muted">(${esc(formatPct(m.pct))} · ${m.qtd} vendas)</span></span>`).join('')}</div>
+        <div class="mixbar" id="mixbar" aria-hidden="true">${stats.porMetodo.map((m) => `<i style="flex:${m.pct}"></i>`).join('')}</div>
+        <div class="mix-list" id="mix">${stats.porMetodo.map((m) => `<span>${renderMetodoBadge(m.metodo)} <b>${esc(formatBrlCentavos(m.valorCentavos))}</b> <span class="muted">(${esc(formatPct(m.pct))} · ${m.qtd} vendas)</span></span>`).join('')}</div>
       </section>
 
       <section class="card">
-        <div class="card-head"><h3>Onde está meu dinheiro</h3><span class="info"><button type="button" aria-label="Sobre saldos">i</button><span class="pop">Saldo disponível já liberado; a receber é o que ainda vai compensar (boletos e parcelas futuras). Reembolso sai do disponível.</span></span></div>
-        <div class="kv"><span>Disponível para saque</span><b id="saldo-disp">${esc(formatBrlCentavos(disponivel))}</b></div>
-        <div class="kv"><span>A receber (boletos + parcelas)</span><b id="saldo-rec">${esc(formatBrlCentavos(aReceber))}</b></div>
+        <div class="card-head"><h3>Onde está meu dinheiro</h3><span class="info"><button type="button" aria-label="Sobre saldos">i</button><span class="pop">Líquido do mês: recebido menos taxas e reembolsos. A receber é o que ainda não foi pago (boletos, Pix em aberto e parcelas futuras).</span></span></div>
+        <div class="kv"><span>Disponível para saque</span><b id="saldo-disp">${esc(formatBrlCentavos(Math.max(0, liquido)))}</b></div>
+        <div class="kv"><span>A receber (boletos + parcelas)</span><b id="saldo-rec">${esc(formatBrlCentavos(stats.aReceberCentavos))}</b></div>
         <div class="kv"><span>Taxas do mês</span><b id="saldo-taxas">− ${esc(formatBrlCentavos(taxas))}</b></div>
-        <div class="kv"><span>Reembolsos do mês (${data.reembolsosQtd})</span><b id="saldo-reemb">− ${esc(formatBrlCentavos(data.reembolsosCentavos))}</b></div>
+        <div class="kv"><span>Reembolsos do mês (${stats.reembolsosQtd})</span><b id="saldo-reemb">− ${esc(formatBrlCentavos(stats.reembolsosCentavos))}</b></div>
         <div class="hr-perf"></div>
         <div class="kv"><span><strong>Líquido do mês</strong></span><b id="saldo-liq">${esc(formatBrlCentavos(liquido))}</b></div>
-        <div class="mt16">
-          <div class="flex-between small mb8"><span>Meta de dezembro: R$ 60.000,00</span><b id="meta-pct">${metaPct}% da meta</b></div>
-          <div class="progress"><i id="meta-bar" style="width:${metaPct}%"></i></div>
-        </div>
         <a href="/conciliacao" class="btn btn-ghost btn-block mt16">Conferir a conciliação <span class="arrow">→</span></a>
       </section>
     </div>
@@ -142,18 +128,16 @@ export function renderDashboardPage(data: DashboardViewData): string {
     title: 'Receitas',
     active: 'dashboard',
     nomeLoja: data.lojista.nomeLoja,
-    authenticated: data.lojista.authenticated,
-    sidebarNote: 'Nenhuma cobrança real é processada aqui. Dados de demonstração.',
+    ambiente: data.lojista.ambiente,
+    sidebarNote: 'Receitas calculadas só com pagamentos confirmados pelos provedores.',
     topbarTitle: 'Minhas receitas',
-    topbarSub: `${esc(data.lojista.nomeLoja)} · 01 a 09 de dezembro de 2026 · valores em reais, já com taxas separadas.`,
-    guardMessage:
-      'Neste ambiente nenhuma cobrança real é processada. Volte para o modo teste para simular vendas, reembolsos e conciliação.',
+    topbarSub: `${esc(data.lojista.nomeLoja)} · mês corrente · valores em reais, já com taxas separadas.`,
     content,
     bootstrapJson: JSON.stringify({
       page: 'dashboard',
       nomeLoja: data.lojista.nomeLoja,
       taxas: data.lojista.taxas,
-      vendas: data.vendasRecentes,
+      vendas: stats.vendasRecentes,
     }),
     scripts: ['/js/app-pages.js'],
   });

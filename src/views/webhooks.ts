@@ -105,21 +105,11 @@ export function renderWebhooksPage(
               <input id="wh-url" readonly value="${esc(appUrl)}/webhooks/stripe" style="font-family:var(--mono);font-size:var(--t-2)">
               <button type="button" class="btn btn-dark btn-sm" id="btn-copiar-url">Copiar</button>
             </div>
-            <p class="hint">Endpoint real em execução local para webhooks Stripe.</p>
+            <p class="hint">Cadastre esta URL no painel da Stripe. Mercado Pago: <span class="mono">/webhooks/mercadopago</span>.</p>
           </div>
 
-          <div class="field">
-            <label for="wh-secret">Segredo de assinatura (exemplo)</label>
-            <div class="flex">
-              <input id="wh-secret" readonly value="whsec_exemplo••••" style="font-family:var(--mono);font-size:var(--t-2)">
-              <button type="button" class="btn btn-dark btn-sm" id="btn-copiar-sec">Copiar</button>
-            </div>
-            <p class="hint">Valor fictício de demonstração, nunca usado em produção.</p>
-          </div>
-
+          <p class="small muted">O segredo de assinatura fica em <span class="mono">STRIPE_WEBHOOK_SECRET</span> e <span class="mono">MP_WEBHOOK_SECRET</span>; nunca é exibido aqui.</p>
           <div class="hr-perf"></div>
-          <div class="kv"><span>Timeout</span><b>10 segundos</b></div>
-          <div class="kv"><span>Reenvio automático</span><b>Exponencial (até 3×)</b></div>
           <div class="kv"><span>Verificação</span><b style="color:var(--mint)">HMAC-SHA256</b></div>
           <a href="/configuracoes" class="btn btn-ghost btn-block mt16">Gerenciar chaves e URLs <span class="arrow">→</span></a>
         </div>
@@ -130,12 +120,10 @@ export function renderWebhooksPage(
     title: 'Webhooks',
     active: 'webhooks',
     nomeLoja: lojista.nomeLoja,
-    authenticated: lojista.authenticated,
+    ambiente: lojista.ambiente,
     sidebarNote: 'Eventos de Stripe e Mercado Pago com idempotência no D1.',
     topbarTitle: 'Webhooks',
     topbarSub: `${eventosLista.length} eventos recentes · ${entregues} entregues (200) · ${falhos > 0 ? `${falhos} falho (500) aguardando reenvio.` : 'nenhuma falha pendente.'}`,
-    guardMessage:
-      'O guard impede chamadas externas de produção; reenvios locais seguem em modo teste.',
     content,
     bootstrapJson: JSON.stringify({ page: 'webhooks', eventos: eventosLista }),
     scripts: ['/js/app-pages.js'],

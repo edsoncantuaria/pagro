@@ -20,7 +20,7 @@ function authShell(title: string, body: string): string {
       </a>
     </div>
     ${body}
-    <p class="center small muted mt24"><a href="/" style="color:var(--mint);font-weight:700">← Voltar para o início</a> · <a href="/dashboard" style="color:var(--muted)">Abrir painel demo</a></p>
+    <p class="center small muted mt24"><a href="/" style="color:var(--mint);font-weight:700">← Voltar para o início</a></p>
   </div>
 </main>
 <script src="/js/fita.js"></script>
@@ -33,7 +33,7 @@ export function renderLoginPage(): string {
   return authShell(
     'Entrar',
     `<section class="card">
-      <div class="card-head"><h3>Acesso do lojista</h3><span class="tag tag-warn">Modo teste</span></div>
+      <div class="card-head"><h3>Acesso do lojista</h3></div>
       <form id="form-login" novalidate>
         <div class="field" id="f-email">
           <label for="email">E-mail</label>
@@ -61,7 +61,7 @@ export function renderCadastroPage(): string {
   return authShell(
     'Criar conta',
     `<section class="card">
-      <div class="card-head"><h3>Cadastro de lojista</h3><span class="tag tag-warn">Modo teste</span></div>
+      <div class="card-head"><h3>Cadastro de lojista</h3></div>
       <form id="form-cadastro" novalidate>
         <div class="field" id="f-nome-loja">
           <label for="nome-loja">Nome da loja</label>
@@ -141,7 +141,7 @@ export function render404Page(): string {
 <body>
 <main class="wrap" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding-top:32px;padding-bottom:32px">
   <div class="receipt torn" style="max-width:420px;width:100%">
-    <h4>Papelaria Aurora — Recibo</h4>
+    <h4>Fita — Recibo</h4>
     <div class="r-dash"></div>
     <div class="r-line"><span>Página</span><span>não encontrada</span></div>
     <div class="r-line"><span>Código</span><span>404</span></div>

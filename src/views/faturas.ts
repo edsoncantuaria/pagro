@@ -1,9 +1,14 @@
 import { formatBrlCentavos } from '../billing/money';
+import type { parcelas } from '../db/schema';
 import type { LojistaContext } from '../types';
 import { esc, renderAppShell, renderMetodoBadge } from './layout';
 
 export interface FaturaViewItem {
   id: string;
+  vendaId: string;
+  valorPagoCentavos: number;
+  valorReembolsadoCentavos: number;
+  vencimento: string;
   numero: string;
   clienteNome: string;
   itemNome: string;
@@ -13,9 +18,46 @@ export interface FaturaViewItem {
   dataLabel: string;
 }
 
-export function renderFaturasPage(lojista: LojistaContext, lista: FaturaViewItem[]): string {
-  const por: Record<string, number> = { paga: 0, pendente: 0, vencida: 0, reembolsada: 0 };
-  const qtd: Record<string, number> = { paga: 0, pendente: 0, vencida: 0, reembolsada: 0 };
+type ParcelaRow = typeof parcelas.$inferSelect;
+
+export function renderFaturasPage(
+  lojista: LojistaContext,
+  lista: FaturaViewItem[],
+  todasParcelas: ParcelaRow[],
+): string {
+  const parcelasDaFatura = (faturaId: string) =>
+    todasParcelas
+      .filter((p) => p.faturaId === faturaId)
+      .sort((a, b) => a.numero - b.numero)
+      .map((p) => ({
+        id: p.id,
+        numero: p.numero,
+        total: p.total,
+        valorCentavos: p.valorCentavos,
+        vencimento: p.vencimento,
+        status: p.status,
+      }));
+  const faturasJson = lista.map((f) => ({
+    ...f,
+    taxaCentavos: todasParcelas
+      .filter((p) => p.faturaId === f.id && p.status === 'paga')
+      .reduce((acc, p) => acc + p.taxaCentavos, 0),
+    parcelas: parcelasDaFatura(f.id),
+  }));
+  const por: Record<string, number> = {
+    paga: 0,
+    parcial: 0,
+    pendente: 0,
+    vencida: 0,
+    reembolsada: 0,
+  };
+  const qtd: Record<string, number> = {
+    paga: 0,
+    parcial: 0,
+    pendente: 0,
+    vencida: 0,
+    reembolsada: 0,
+  };
   let total = 0;
 
   for (const f of lista) {
@@ -29,6 +71,7 @@ export function renderFaturasPage(lojista: LojistaContext, lista: FaturaViewItem
     pendente: '<span class="tag tag-warn">Pendente</span>',
     vencida: '<span class="tag tag-bad">Vencida</span>',
     reembolsada: '<span class="tag tag-bad">Reembolsada</span>',
+    parcial: '<span class="tag tag-warn">Parcial</span>',
   };
 
   const rows = lista
@@ -45,8 +88,13 @@ export function renderFaturasPage(lojista: LojistaContext, lista: FaturaViewItem
     )
     .join('');
 
+  const recebido = lista.reduce(
+    (acc, f) => acc + f.valorPagoCentavos - f.valorReembolsadoCentavos,
+    0,
+  );
   const fechamentoLinhas = [
     ['Pagas', 'paga'],
+    ['Parciais', 'parcial'],
     ['Pendentes', 'pendente'],
     ['Vencidas', 'vencida'],
     ['Reembolsadas', 'reembolsada'],
@@ -64,6 +112,7 @@ export function renderFaturasPage(lojista: LojistaContext, lista: FaturaViewItem
           <div class="pill-toggle" role="group" aria-label="Filtrar por status">
             <button type="button" class="chip on" data-filtro="todas">Todas</button>
             <button type="button" class="chip" data-filtro="paga">Pagas</button>
+            <button type="button" class="chip" data-filtro="parcial">Parciais</button>
             <button type="button" class="chip" data-filtro="pendente">Pendentes</button>
             <button type="button" class="chip" data-filtro="vencida">Vencidas</button>
             <button type="button" class="chip" data-filtro="reembolsada">Reembolsadas</button>
@@ -78,13 +127,13 @@ export function renderFaturasPage(lojista: LojistaContext, lista: FaturaViewItem
 
       <section>
         <div class="receipt" id="fechamento">
-          <h4>Fechamento da fita — dezembro</h4>
-          <p class="r-center mt8">Faturas listadas ao lado · 01 a 09/dez/2026</p>
+          <h4>Fechamento da fita</h4>
+          <p class="r-center mt8">Faturas listadas ao lado</p>
           <div class="r-dash"></div>
           <div id="fech-linhas">${fechamentoLinhas}</div>
           <div class="r-total"><span>Total das faturas</span><span id="fech-total">${esc(formatBrlCentavos(total))}</span></div>
           <div class="r-dash"></div>
-          <p class="r-center" id="fech-nota">Só as pagas entram no meu líquido: ${esc(formatBrlCentavos(por.paga ?? 0))}.</p>
+          <p class="r-center" id="fech-nota">Já recebido nas faturas pagas e parciais: ${esc(formatBrlCentavos(recebido))}.</p>
           <p class="center mt16"><span class="stamp animate">Conferido</span></p>
         </div>
         <p class="small muted mt24 center">Toque numa fatura da lista para abrir o recibo dela em papel.</p>
@@ -95,19 +144,17 @@ export function renderFaturasPage(lojista: LojistaContext, lista: FaturaViewItem
     title: 'Faturas e recibos',
     active: 'faturas',
     nomeLoja: lojista.nomeLoja,
-    authenticated: lojista.authenticated,
-    sidebarNote: `Faturas de demonstração da ${lojista.nomeLoja}.`,
+    ambiente: lojista.ambiente,
+    sidebarNote: `Faturas e parcelas da ${lojista.nomeLoja}.`,
     topbarTitle: 'Faturas e recibos',
-    topbarSub: `Últimas ${lista.length} faturas de dezembro · ${qtd.paga ?? 0} pagas · ${qtd.pendente ?? 0} pendente · ${qtd.vencida ?? 0} vencida · ${qtd.reembolsada ?? 0} reembolsada.`,
+    topbarSub: `${lista.length} faturas · ${qtd.paga ?? 0} pagas · ${qtd.parcial ?? 0} parciais · ${qtd.pendente ?? 0} pendentes · ${qtd.vencida ?? 0} vencidas · ${qtd.reembolsada ?? 0} reembolsadas.`,
     topbarExtra: `<a href="/api/faturas/export.csv" class="btn btn-dark" id="btn-exportar">Exportar CSV ↓</a>`,
-    guardMessage:
-      'Exportações seguem liberadas para consulta; cobranças novas estão travadas pelo guard.',
     content,
     bootstrapJson: JSON.stringify({
       page: 'faturas',
       nomeLoja: lojista.nomeLoja,
       taxas: lojista.taxas,
-      faturas: lista,
+      faturas: faturasJson,
     }),
     scripts: ['/js/app-pages.js'],
   });

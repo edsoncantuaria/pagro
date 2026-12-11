@@ -23,19 +23,17 @@ export type ActiveNav =
   | 'reembolso'
   | 'conciliacao'
   | 'webhooks'
-  | 'configuracoes'
-  | 'estados';
+  | 'configuracoes';
 
 export interface AppShellOptions {
   title: string;
   active: ActiveNav;
   nomeLoja: string;
-  authenticated: boolean;
+  ambiente: { rotulo: string; tom: 'ok' | 'warn' | 'bad' };
   sidebarNote: string;
   topbarTitle: string;
   topbarSub: string;
   topbarExtra?: string;
-  guardMessage: string;
   content: string;
   extraModals?: string;
   scripts?: string[];
@@ -54,7 +52,6 @@ const NAV_FECHAMENTO: Array<{ id: ActiveNav; href: string; icon: string; label: 
   { id: 'conciliacao', href: '/conciliacao', icon: 'ic-conc', label: 'Conciliação' },
   { id: 'webhooks', href: '/webhooks', icon: 'ic-webhook', label: 'Webhooks' },
   { id: 'configuracoes', href: '/configuracoes', icon: 'ic-config', label: 'Configurações' },
-  { id: 'estados', href: '/estados', icon: 'ic-estados', label: 'Estados' },
 ];
 
 export function renderAppShell(opts: AppShellOptions): string {
@@ -66,9 +63,7 @@ export function renderAppShell(opts: AppShellOptions): string {
       )
       .join('');
 
-  const authFooterLink = opts.authenticated
-    ? `<button type="button" class="btn btn-ghost btn-sm btn-block mt8" id="btn-sair">Sair</button>`
-    : `<a href="/login" class="small" style="display:inline-block;margin-top:8px;color:var(--mint);font-weight:700">Entrar / Criar conta →</a>`;
+  const authFooterLink = `<button type="button" class="btn btn-ghost btn-sm btn-block mt8" id="btn-sair">Sair</button>`;
 
   const scriptTags = (opts.scripts ?? []).map((s) => `<script src="${s}"></script>`).join('\n');
 
@@ -94,7 +89,7 @@ export function renderAppShell(opts: AppShellOptions): string {
     <p class="nav-sec">Fechamento</p>
     ${renderNav(NAV_FECHAMENTO)}
     <div class="sidebar-foot">
-      <span class="tag tag-warn">Modo teste</span>
+      <span class="tag tag-${opts.ambiente.tom}">${esc(opts.ambiente.rotulo)}</span>
       <p class="mt8">${esc(opts.sidebarNote)}</p>
       ${authFooterLink}
     </div>
@@ -107,17 +102,8 @@ export function renderAppShell(opts: AppShellOptions): string {
         <p class="page-sub" id="page-sub">${opts.topbarSub}</p>
       </div>
       <div class="flex flex-wrap">
-        <div class="mode-switch" role="group" aria-label="Ambiente">
-          <button type="button" class="mode-test" data-mode="teste" aria-pressed="true">TESTE</button>
-          <button type="button" class="mode-prod" data-mode="producao" aria-pressed="false">PRODUÇÃO</button>
-        </div>
         ${opts.topbarExtra ?? ''}
       </div>
-    </div>
-
-    <div class="guard-banner" role="alert">
-      <span class="ic ic-guard"></span>
-      <div><b>Modo produção ativo — guard ligado.</b><br><span class="muted" style="font-size:var(--t-1)">${esc(opts.guardMessage)}</span></div>
     </div>
 
     ${opts.content}
@@ -125,25 +111,6 @@ export function renderAppShell(opts: AppShellOptions): string {
 </div>
 
 ${opts.extraModals ?? ''}
-
-<div class="modal-backdrop" id="modal-prod" role="dialog" aria-modal="true" aria-labelledby="mp-t">
-  <div class="modal">
-    <h3 id="mp-t">Ligar o modo produção?</h3>
-    <p class="muted">O modo produção usa chaves reais. O guard da Fita continua bloqueando qualquer cobrança real neste ambiente — você só vai ver o bloqueio funcionando.</p>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-ghost" data-close-modal>Continuar em teste</button>
-      <button type="button" class="btn btn-danger" id="confirm-prod">Ligar produção</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-backdrop" id="modal-guard" role="dialog" aria-modal="true" aria-labelledby="mg-t">
-  <div class="modal">
-    <h3 id="mg-t"><span class="ic ic-guard"></span> Guard: cobrança bloqueada</h3>
-    <p class="muted"><span id="guard-acao">Esta cobrança</span> não foi processada porque o modo produção está bloqueado pelo guard. Nenhum valor saiu da conta de ninguém.</p>
-    <div class="modal-actions"><button type="button" class="btn btn-primary" data-close-modal>Entendi, voltar para teste</button></div>
-  </div>
-</div>
 
 ${bootstrap}
 <script src="/js/fita.js"></script>

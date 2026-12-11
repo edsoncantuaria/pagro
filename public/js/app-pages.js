@@ -23,6 +23,7 @@
         window.fitaRecibo({
           ref: v.id, tipoRef: 'Venda', nomeLoja: D.nomeLoja, cliente: v.clienteNome,
           item: v.itemNome, metodo: v.metodoLabel, valorCentavos: v.valorCentavos,
+          pagoCentavos: v.pagoCentavos, taxaCentavos: v.taxaCentavos,
           status: v.status, quando: v.horaLabel.replace(' · ', ' às '),
         });
       }
@@ -40,7 +41,9 @@
         window.fitaRecibo({
           ref: f.numero, faturaNumero: f.numero, tipoRef: 'Fatura', nomeLoja: D.nomeLoja,
           cliente: f.clienteNome, item: f.itemNome, metodo: f.metodoLabel,
-          valorCentavos: f.valorCentavos, status: f.status, quando: f.dataLabel + '/2026',
+          valorCentavos: f.valorCentavos, pagoCentavos: f.valorPagoCentavos,
+          taxaCentavos: f.taxaCentavos, reembolsadoCentavos: f.valorReembolsadoCentavos,
+          parcelas: f.parcelas, status: f.status, quando: f.dataLabel,
         });
       }
       tr.addEventListener('click', abrir);
@@ -66,43 +69,53 @@
   }
 
   if (D.page === 'planos') {
-    var btnClube = $('[data-plano="clube"]');
-    if (btnClube) {
-      btnClube.addEventListener('click', function () {
-        if (!window.fitaGuard('esta assinatura')) return;
-        postJson('/api/planos/assinar', { clientMode: window.fitaGetMode() }).then(function (r) {
-          if (r.guardBlocked) { window.openModal('modal-guard'); return; }
-          window.fitaToast(r.mensagem || 'Assinatura criada.', r.ok);
-        });
+    var alvoProduto = null;
+    $$('[data-plano]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        alvoProduto = b.dataset.plano;
+        window.openModal('modal-assinar');
       });
-    }
-    var btnTrocar = $('#btn-trocar');
-    if (btnTrocar) btnTrocar.addEventListener('click', function () { if (window.fitaGuard('a troca de plano')) window.openModal('modal-trocar'); });
-    var cfTrocar = $('#confirm-trocar');
-    if (cfTrocar) {
-      cfTrocar.addEventListener('click', function () {
-        window.closeModal();
-        postJson('/api/planos/trocar', { clientMode: window.fitaGetMode() }).then(function (r) {
-          if (r.ok) { $('#plano-atual-nome').textContent = 'Empresarial — demonstração'; }
-          window.fitaToast(r.mensagem || 'Plano atualizado.', r.ok);
-        });
-      });
-    }
-    var btnCanc = $('#btn-cancelar');
-    if (btnCanc) btnCanc.addEventListener('click', function () { window.openModal('modal-cancelar'); });
-    var cfCanc = $('#confirm-cancelar');
-    if (cfCanc) {
-      cfCanc.addEventListener('click', function () {
-        window.closeModal();
-        postJson('/api/planos/cancelar', {}).then(function (r) { window.fitaToast(r.mensagem || 'Cancelado.', r.ok); });
+    });
+    var cfAssinar = $('#confirm-assinar');
+    if (cfAssinar) {
+      cfAssinar.addEventListener('click', function () {
+        cfAssinar.disabled = true;
+        postJson('/api/planos/assinar', {
+          produtoId: alvoProduto,
+          clienteNome: $('#as-nome').value,
+          email: $('#as-email').value,
+        }).then(function (r) {
+          cfAssinar.disabled = false;
+          if (r.ok && r.redirectUrl) { window.location.href = r.redirectUrl; return; }
+          window.fitaToast(r.erro || 'Não foi possível iniciar a assinatura.');
+        }).catch(function () { cfAssinar.disabled = false; window.fitaToast('Erro de comunicação com o servidor.'); });
       });
     }
     $$('[data-sub-id]').forEach(function (b) {
       b.addEventListener('click', function () {
+        b.disabled = true;
         postJson('/api/assinaturas/' + encodeURIComponent(b.dataset.subId) + '/acao', { acao: b.dataset.acao })
-          .then(function (r) { window.fitaToast(r.mensagem || 'Atualizado.', r.ok); });
+          .then(function (r) {
+            window.fitaToast(r.mensagem || r.erro || 'Atualizado.', r.ok);
+            if (r.ok) window.location.reload(); else b.disabled = false;
+          });
       });
     });
+    var formProduto = $('#form-produto');
+    if (formProduto) {
+      formProduto.addEventListener('submit', function (e) {
+        e.preventDefault();
+        postJson('/api/produtos', {
+          nome: $('#pr-nome').value,
+          descricao: $('#pr-desc').value,
+          precoCentavos: Math.round(parseFloat(String($('#pr-preco').value).replace(',', '.')) * 100),
+          ciclo: $('#pr-ciclo').value,
+        }).then(function (r) {
+          window.fitaToast(r.mensagem || r.erro || 'Não foi possível salvar.', r.ok);
+          if (r.ok) window.location.reload();
+        });
+      });
+    }
   }
 
   if (D.page === 'reembolso') {
@@ -146,15 +159,14 @@
     });
     $('#btn-confirmar-reemb').addEventListener('click', function () {
       window.closeModal();
-      if (!window.fitaGuard('este reembolso') || !pendente) return;
+      if (!pendente) return;
       var req = pendente; pendente = null;
       postJson('/api/reembolsos', {
         faturaNumero: req.fatura.numero, tipo: req.tipo, valorCentavos: req.valorCentavos,
-        motivo: req.motivo, motivoOutro: req.motivoOutro, clientMode: window.fitaGetMode(),
+        motivo: req.motivo, motivoOutro: req.motivoOutro,
       }).then(function (r) {
-        if (r.guardBlocked) { window.openModal('modal-guard'); return; }
         if (!r.ok) { window.fitaToast(r.erro || 'Erro ao emitir reembolso.'); return; }
-        $('#r-titulo').textContent = (D.nomeLoja || 'Papelaria Aurora') + ' — Estorno';
+        $('#r-titulo').textContent = D.nomeLoja + ' — Estorno';
         $('#r-total-lbl').textContent = 'Valor estornado';
         $('#r-total-val').textContent = '− ' + window.fitaBRL(r.valorCentavos);
         var st = $('#r-stamp'); st.textContent = 'Reembolsado'; st.className = 'stamp red animate';
@@ -165,7 +177,7 @@
         var tot = hist.reduce(function (a, x) { return a + x.valorCentavos; }, 0);
         $('#hist-total').textContent = window.fitaBRL(tot);
         $('#hist-resumo').textContent = hist.length + ' reembolsos · ' + window.fitaBRL(tot);
-        window.fitaToast('Reembolso de ' + window.fitaBRL(r.valorCentavos) + ' emitido em modo teste.', true);
+        window.fitaToast('Reembolso de ' + window.fitaBRL(r.valorCentavos) + ' emitido.', true);
       });
     });
     syncVal();
@@ -173,6 +185,16 @@
 
   if (D.page === 'conciliacao') {
     var alvoId = null;
+    var btnSync = $('#btn-sincronizar');
+    if (btnSync) {
+      btnSync.addEventListener('click', function () {
+        btnSync.disabled = true;
+        postJson('/api/conciliacao/sincronizar', {}).then(function (r) {
+          window.fitaToast(r.mensagem || r.erro || 'Não foi possível sincronizar.', r.ok);
+          if (r.ok) window.location.reload(); else btnSync.disabled = false;
+        }).catch(function () { btnSync.disabled = false; window.fitaToast('Erro de comunicação com o servidor.'); });
+      });
+    }
     $$('[data-filtro]').forEach(function (b) {
       b.addEventListener('click', function () {
         var f = b.dataset.filtro;
@@ -235,38 +257,9 @@
       });
     });
     if ($('#btn-copiar-url')) $('#btn-copiar-url').addEventListener('click', function () { window.fitaCopy($('#wh-url').value, 'URL copiada.'); });
-    if ($('#btn-copiar-sec')) $('#btn-copiar-sec').addEventListener('click', function () { window.fitaCopy('whsec_exemplo_fita_demo', 'Segredo de exemplo copiado.'); });
   }
 
   if (D.page === 'configuracoes') {
-    var chaves = D.chaves || [], rev = {};
-    $$('[data-rev]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var id = b.dataset.rev; rev[id] = !rev[id];
-        var k = chaves.find(function (x) { return x.id === id; });
-        var row = b.closest('.key-row');
-        if (k && row) { row.querySelector('[data-key-val]').textContent = rev[id] ? k.full : k.masked; b.textContent = rev[id] ? 'Ocultar' : 'Revelar'; }
-      });
-    });
-    $$('[data-cp]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var k = chaves.find(function (x) { return x.id === b.dataset.cp; });
-        if (k) window.fitaCopy(k.full, 'Chave de exemplo copiada.');
-      });
-    });
-    $$('[data-rot]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        postJson('/api/configuracoes/chaves/rotacionar', { id: b.dataset.rot }).then(function (r) {
-          if (r.ok && r.chaves) {
-            chaves = r.chaves;
-            var k = chaves.find(function (x) { return x.id === b.dataset.rot; });
-            var row = b.closest('.key-row');
-            if (k && row) { rev[k.id] = true; row.querySelector('[data-key-val]').textContent = k.full; row.querySelector('[data-rev]').textContent = 'Ocultar'; }
-          }
-          window.fitaToast(r.mensagem || 'Chave rotacionada.', r.ok);
-        });
-      });
-    });
     $$('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { window.fitaCopy(b.dataset.copy, b.dataset.msg); }); });
     $('#form-config').addEventListener('submit', function (e) {
       e.preventDefault();

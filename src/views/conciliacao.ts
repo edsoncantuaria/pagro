@@ -35,14 +35,16 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
 
   const nota =
     resumo.totalDivergenciaCentavos > 0
-      ? `A diferença de ${formatBrlCentavos(resumo.totalDivergenciaCentavos)} em Mercado Pago · boleto corresponde a 1 boleto ainda não compensado (previsão: 1 dia útil).`
-      : 'Todas as fontes conferem com o extrato. Dezembro fechado sem divergências abertas.';
+      ? `Há ${formatBrlCentavos(resumo.totalDivergenciaCentavos)} de diferença entre a Fita e os extratos dos provedores; confira as linhas marcadas e resolva com um motivo registrado.`
+      : linhas.length > 0
+        ? 'Todas as fontes conferem com o extrato dos provedores no mês.'
+        : 'Nenhum extrato sincronizado ainda: use “Sincronizar com os provedores”.';
 
   const content = `
     <div class="grid grid-kpi">
-      <div class="card"><p class="kpi-label">Total no sistema</p><p class="kpi-value" id="k-sistema">${esc(formatBrlCentavos(resumo.totalSistemaCentavos))}</p><p class="kpi-delta muted mt8">312 vendas registradas</p></div>
+      <div class="card"><p class="kpi-label">Total no sistema</p><p class="kpi-value" id="k-sistema">${esc(formatBrlCentavos(resumo.totalSistemaCentavos))}</p><p class="kpi-delta muted mt8">Pagamentos confirmados na Fita no mês</p></div>
       <div class="card"><p class="kpi-label">Total no extrato</p><p class="kpi-value" id="k-extrato">${esc(formatBrlCentavos(resumo.totalExtratoCentavos))}</p><p class="kpi-delta muted mt8">Stripe + Mercado Pago</p></div>
-      <div class="card"><p class="kpi-label">Divergência aberta</p><p class="kpi-value" id="k-diff" style="color:${resumo.totalDivergenciaCentavos > 0 ? 'var(--amber)' : 'var(--mint)'}">${esc(formatBrlCentavos(resumo.totalDivergenciaCentavos))}</p><p class="kpi-delta muted mt8" id="k-diff-sub">${resumo.totalDivergenciaCentavos > 0 ? '1 boleto em compensação' : 'Nenhuma divergência aberta'}</p></div>
+      <div class="card"><p class="kpi-label">Divergência aberta</p><p class="kpi-value" id="k-diff" style="color:${resumo.totalDivergenciaCentavos > 0 ? 'var(--amber)' : 'var(--mint)'}">${esc(formatBrlCentavos(resumo.totalDivergenciaCentavos))}</p><p class="kpi-delta muted mt8" id="k-diff-sub">${resumo.divergenciasAbertas > 0 ? `${resumo.divergenciasAbertas} fonte(s) divergente(s)` : 'Nenhuma divergência aberta'}</p></div>
       <div class="card">
         <p class="kpi-label">Conciliado</p>
         <p class="kpi-value" id="k-pct">${esc(resumo.percentualTexto)}</p>
@@ -52,7 +54,8 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
 
     <section class="card mt16">
       <div class="card-head">
-        <h3>Extrato comparativo · 01 a 09/dez</h3>
+        <h3>Extrato comparativo · mês corrente</h3>
+        <button type="button" class="btn btn-dark btn-sm" id="btn-sincronizar">Sincronizar com os provedores</button>
         <div class="pill-toggle" role="group" aria-label="Filtrar por status">
           <button type="button" class="chip on" data-filtro="todas">Todas</button>
           <button type="button" class="chip" data-filtro="bate">Batem</button>
@@ -104,7 +107,7 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
         <p class="muted" id="mr-texto"></p>
         <div class="field mt16" style="margin-bottom:0">
           <label for="mr-motivo">Motivo da resolução</label>
-          <input id="mr-motivo" type="text" value="Boleto compensado e conferido manualmente em 09/dez">
+          <input id="mr-motivo" type="text" placeholder="Ex.: boleto compensado no dia seguinte" required>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button>
@@ -117,14 +120,12 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
     title: 'Conciliação',
     active: 'conciliacao',
     nomeLoja: lojista.nomeLoja,
-    authenticated: lojista.authenticated,
-    sidebarNote: 'Extratos de demonstração de Stripe e Mercado Pago.',
+    ambiente: lojista.ambiente,
+    sidebarNote: 'Extratos buscados direto na Stripe e no Mercado Pago.',
     topbarTitle: 'Conciliação',
     topbarSub:
-      'Comparativo entre o que a Fita registrou e o extrato de cada provedor · 01 a 09 de dezembro de 2026.',
+      'Comparativo entre o que a Fita registrou e o extrato de cada provedor no mês corrente.',
     topbarExtra: `<a href="/api/conciliacao/export.csv" class="btn btn-dark" id="btn-csv">Exportar CSV ↓</a>`,
-    guardMessage:
-      'A consulta e a exportação em CSV continuam liberadas; cobranças reais estão travadas pelo guard.',
     content,
     extraModals,
     bootstrapJson: JSON.stringify({ page: 'conciliacao', linhas }),

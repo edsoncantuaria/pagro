@@ -114,14 +114,14 @@ export function renderReembolsoPage(
                 ? `<div class="r-line"><span>Cliente</span><span>${esc(primeira.clienteNome)}</span></div>
                    <div class="r-line"><span>Item</span><span>${esc(primeira.itemNome)}</span></div>
                    <div class="r-line"><span>Método</span><span>${esc(primeira.metodoLabel)}</span></div>
-                   <div class="r-line"><span>Data</span><span>${esc(primeira.dataLabel)}/2026</span></div>`
+                   <div class="r-line"><span>Data</span><span>${esc(primeira.dataLabel)}</span></div>`
                 : ''
             }
           </div>
           <div class="r-dash"></div>
           <div class="r-total"><span id="r-total-lbl">Total da fatura</span><span id="r-total-val">${primeira ? esc(formatBrlCentavos(primeira.valorCentavos)) : 'R$ 0,00'}</span></div>
           <div class="r-dash"></div>
-          <p class="r-center" id="r-meta">Elegível para estorno parcial ou total<br>${esc(lojista.nomeLoja)} · modo teste</p>
+          <p class="r-center" id="r-meta">Elegível para estorno parcial ou total<br>${esc(lojista.nomeLoja)}</p>
           <p class="center mt16"><span class="stamp" id="r-stamp">Paga</span></p>
         </div>
         <p class="small muted mt16 center" id="r-hint">Prévia da fatura selecionada. Quando o estorno for confirmado, o recibo recebe o carimbo de reembolsado.</p>
@@ -130,7 +130,7 @@ export function renderReembolsoPage(
 
     <section class="card mt16">
       <div class="card-head">
-        <h3>Histórico de reembolsos — dezembro/2026</h3>
+        <h3>Histórico de reembolsos</h3>
         <span class="chip" id="hist-resumo">${historico.length} reembolsos · ${esc(formatBrlCentavos(totalHist))}</span>
       </div>
       <div class="table-wrap">
@@ -150,9 +150,9 @@ export function renderReembolsoPage(
         <div class="danger-box">
           <strong>O que acontece ao confirmar:</strong>
           <ul>
-            <li id="mcr-prazo">No Pix, o estorno é imediato na conta do cliente.</li>
+            <li id="mcr-prazo">No Pix, o estorno cai na conta do cliente em instantes.</li>
             <li>No cartão, o crédito aparece em até 10 dias úteis na fatura.</li>
-            <li>Esta venda sai do meu líquido de dezembro e do saldo disponível.</li>
+            <li>Esta venda sai do meu líquido do mês e do saldo disponível.</li>
           </ul>
         </div>
         <div class="modal-actions">
@@ -166,12 +166,10 @@ export function renderReembolsoPage(
     title: 'Reembolsos',
     active: 'reembolso',
     nomeLoja: lojista.nomeLoja,
-    authenticated: lojista.authenticated,
-    sidebarNote: 'Estornos em modo teste/sandbox. Nenhum dinheiro sai da conta.',
+    ambiente: lojista.ambiente,
+    sidebarNote: 'Estornos são executados no provedor e registrados na fita.',
     topbarTitle: 'Reembolsos',
-    topbarSub: `${historico.length} reembolsos em dezembro totalizando ${esc(formatBrlCentavos(totalHist))} · estorno parcial ou total com motivo registrado.`,
-    guardMessage:
-      'Confirmar um reembolso em produção está bloqueado pelo guard. Volte para o modo teste.',
+    topbarSub: `${historico.length} reembolsos totalizando ${esc(formatBrlCentavos(totalHist))} · estorno parcial ou total com motivo registrado.`,
     content,
     extraModals,
     bootstrapJson: JSON.stringify({
