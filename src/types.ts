@@ -2,14 +2,18 @@ export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   APP_URL?: string;
-  APP_ENV?: string;
-  STRIPE_MODE?: string;
-  MP_MODE?: string;
-  STRIPE_PUBLISHABLE_KEY?: string;
+  CARD_PROVIDER?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  STRIPE_API_BASE?: string;
   MP_ACCESS_TOKEN?: string;
   MP_WEBHOOK_SECRET?: string;
+  MP_API_BASE?: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  SMTP_FROM?: string;
 }
 
 export interface TaxasConfig {
@@ -20,24 +24,16 @@ export interface TaxasConfig {
   descontoPixPct: number;
 }
 
-export interface ChaveExemplo {
-  id: 'stripe-pk' | 'stripe-sk' | 'mp-token';
-  nome: string;
-  masked: string;
-  full: string;
-  ver: number;
-}
-
 export interface LojistaContext {
   id: string;
   nomeLoja: string;
   email: string;
-  planoId: string;
-  assinaturaStatus: string;
-  proximaCobranca: string;
-  cartaoResumo: string;
   taxas: TaxasConfig;
-  chaves: ChaveExemplo[];
-  isDemo: boolean;
-  authenticated: boolean;
+  ambiente: { rotulo: string; tom: 'ok' | 'warn' | 'bad' };
 }
+
+export type Metodo = 'cartao' | 'pix' | 'boleto';
+export type ProviderNome = 'Stripe' | 'Mercado Pago';
+
+/** Tipo único do Hono: bindings do Worker e o lojista autenticado nas páginas protegidas. */
+export type AppEnv = { Bindings: Env; Variables: { loj: LojistaContext } };
