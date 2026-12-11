@@ -32,14 +32,15 @@ export async function gerarReciboTexto(
   const ordenadas = [...parcs].sort((a, b) => a.numero - b.numero);
 
   const linhas = [
-    `${nomeLoja.toUpperCase()} — RECIBO (MODO TESTE / DEMONSTRAÇÃO)`,
-    `${fat.numero} · ${fat.dataLabel}/2026 · modo teste`,
+    `${nomeLoja.toUpperCase()} — COMPROVANTE DE PAGAMENTO`,
+    `${fat.numero} · ${fat.dataLabel}`,
     '--------------------------------------------------',
     `Cliente: ${fat.clienteNome}`,
     `Item: ${fat.itemNome}`,
     `Método: ${fat.metodoLabel}`,
     `Status: ${fat.status}`,
     `Total: ${formatBrlCentavos(fat.valorCentavos)}`,
+    `Pago: ${formatBrlCentavos(fat.valorPagoCentavos)}`,
   ];
 
   if (fat.valorReembolsadoCentavos > 0) {
@@ -55,9 +56,5 @@ export async function gerarReciboTexto(
     }
   }
 
-  linhas.push(
-    '',
-    'Este recibo foi emitido em modo teste/sandbox e não corresponde a uma cobrança real.',
-  );
   return `${linhas.join('\n')}\n`;
 }

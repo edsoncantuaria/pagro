@@ -1,293 +1,253 @@
-import { eq } from 'drizzle-orm';
-import { createId } from '../auth';
+import { and, eq } from 'drizzle-orm';
+import { provedorCartao } from '../config';
 import type { AppDb } from '../db/client';
-import { faturas, parcelas, vendas } from '../db/schema';
-import { gerarBoleto, gerarPixEmv, gerarQrSvg } from '../mp/pix-boleto';
-import type { Env, LojistaContext } from '../types';
+import { faturas, parcelas, produtos, vendas } from '../db/schema';
+import { ProviderError, RequestError } from '../errors';
+import { gerarQrSvg, validarPixEmv } from '../mp/pix-boleto';
+import type { Env, LojistaContext, Metodo, ProviderNome } from '../types';
 import { registrarEvento } from './audit';
-import { enforceTestGuard } from './guard';
-import {
-  calcularDescontoPix,
-  calcularParcelas,
-  calcularTaxaCentavos,
-  somarDiasDataBr,
-  validarCartao,
-} from './money';
-import { getPaymentProvider } from './provider';
-import { processarWebhookIdempotente } from './webhooks';
+import { type CobrancaIniciada, iniciarCobranca } from './charge';
+import type { Cliente } from './cliente';
+import { dataBr } from './dates';
+import { criarVenda, removerVenda } from './orders';
+import { descreverParcela, planejarCobranca } from './plano-cobranca';
 
-export interface CheckoutRequest {
-  metodo: 'cartao' | 'pix' | 'boleto';
-  produtoId?: string;
-  itemNome?: string;
-  valorCentavos: number;
-  clienteNome: string;
-  numeroCartao?: string;
-  validade?: string;
-  cvc?: string;
-  parcelasOpcao?: string;
-  clientMode?: string;
-}
-
-export interface CheckoutResponse {
-  ok: boolean;
-  recusado?: boolean;
-  erro?: string;
-  campo?: string;
-  vendaId?: string;
-  faturaNumero?: string;
-  status?: string;
-  valorCobradoCentavos?: number;
-  valorHojeCentavos?: number;
-  descontoCentavos?: number;
-  taxaCentavos?: number;
-  provedor?: string;
-  modoLabel?: string;
+export interface CheckoutResposta {
+  ok: true;
+  vendaId: string;
+  faturaNumero: string;
+  parcelaId: string;
+  status: 'pendente';
+  valorTotalCentavos: number;
+  valorHojeCentavos: number;
+  descontoCentavos: number;
+  provedor: string;
+  redirectUrl?: string;
   pixEmv?: string;
   pixQrSvg?: string;
   linhaDigitavel?: string;
+  boletoUrl?: string;
   vencimentoBr?: string;
-  parcelasResumo?: string;
 }
 
-export async function executarCheckout(
+export interface CompraInput {
+  produtoId: string;
+  metodo: Metodo;
+  opcaoParcelas: string;
+  cliente: Cliente;
+  origem: string;
+}
+
+export interface PagarParcelaInput {
+  parcelaId: string;
+  metodo: Metodo;
+  cliente: Cliente;
+  origem: string;
+}
+
+function providerDoMetodo(env: Env, metodo: Metodo): ProviderNome {
+  return metodo === 'cartao' ? provedorCartao(env) : 'Mercado Pago';
+}
+
+/** Cria venda, fatura e parcelas pendentes e inicia a cobrança da 1ª parcela no provedor. */
+export async function iniciarCompra(
   db: AppDb,
   env: Env,
   lojista: LojistaContext,
-  req: CheckoutRequest,
-): Promise<CheckoutResponse> {
-  await enforceTestGuard(db, env, lojista.id, 'esta compra', req.clientMode);
-
-  if (!Number.isInteger(req.valorCentavos) || req.valorCentavos <= 0) {
-    return { ok: false, erro: 'Valor inválido para cobrança.' };
+  input: CompraInput,
+): Promise<CheckoutResposta> {
+  const [produto] = await db
+    .select()
+    .from(produtos)
+    .where(and(eq(produtos.id, input.produtoId), eq(produtos.lojistaId, lojista.id)))
+    .limit(1);
+  if (!produto) throw new RequestError('Produto não encontrado para esta loja.', 'produtoId', 404);
+  if (produto.ciclo !== 'único') {
+    throw new RequestError(
+      'Produtos recorrentes são contratados em Produtos e planos.',
+      'produtoId',
+    );
   }
 
-  const cliente = req.clienteNome.trim() || 'Mariana Lopes';
-  const itemNome = req.itemNome?.trim() || 'Kit Escritório Aurora';
-  const produtoId = req.produtoId || 'prd_kit';
-
-  let valorTotalCentavos = req.valorCentavos;
-  let descontoCentavos = 0;
-  let parcelasModo: 'avista' | 'parcelado' | 'metade' = 'avista';
-  let parcelasQtd = 1;
-  let metodoLabel = 'Cartão';
-
-  if (req.metodo === 'cartao') {
-    const errCartao = validarCartao({
-      numero: req.numeroCartao ?? '',
-      validade: req.validade ?? '',
-      cvc: req.cvc ?? '',
-      nome: cliente,
-    });
-    if (errCartao) {
-      return { ok: false, erro: errCartao, campo: 'card-num' };
-    }
-    const op = req.parcelasOpcao ?? '1';
-    if (op === 'metade') {
-      parcelasModo = 'metade';
-      parcelasQtd = 2;
-      metodoLabel = 'Cartão · 50%+50%';
-    } else {
-      const n = Number(op);
-      if (Number.isInteger(n) && n >= 2 && n <= 12) {
-        parcelasModo = 'parcelado';
-        parcelasQtd = n;
-        metodoLabel = `Cartão · ${n}×`;
-      } else {
-        metodoLabel = 'Cartão';
-      }
-    }
-  } else if (req.metodo === 'pix') {
-    const pixCalc = calcularDescontoPix(req.valorCentavos, lojista.taxas.descontoPixPct);
-    descontoCentavos = pixCalc.descontoCentavos;
-    valorTotalCentavos = pixCalc.totalCentavos;
-    metodoLabel = 'Pix';
-  } else {
-    metodoLabel = 'Boleto';
-  }
-
-  const provider = getPaymentProvider(env);
-  const result = await provider.criarPagamento({
-    valorCentavos: valorTotalCentavos,
-    metodo: req.metodo,
-    descricao: itemNome,
-    clienteNome: cliente,
-    numeroCartao: req.numeroCartao,
-    parcelas: parcelasQtd,
+  const plano = planejarCobranca({
+    metodo: input.metodo,
+    precoCentavos: produto.precoCentavos,
+    opcaoParcelas: input.opcaoParcelas,
+    descontoPixPct: lojista.taxas.descontoPixPct,
   });
-
-  if (result.recusado) {
+  const provider = providerDoMetodo(env, input.metodo);
+  const venda = await criarVenda(db, {
+    lojistaId: lojista.id,
+    produtoId: produto.id,
+    clienteNome: input.cliente.nome,
+    itemNome: produto.nome,
+    metodo: input.metodo,
+    metodoLabel: plano.metodoLabel,
+    provider,
+    totalCentavos: plano.totalCentavos,
+    parcelas: plano.parcelas,
+    agora: new Date(),
+  });
+  const { vendaId, faturaNumero } = venda;
+  const primeira = venda.parcelas[0];
+  if (!primeira) throw new RequestError('Não foi possível montar as parcelas da compra.');
+  try {
+    const cobranca = await cobrar(db, env, {
+      parcelaId: primeira.id,
+      lojistaId: lojista.id,
+      faturaNumero,
+      descricao: descricaoCobranca(
+        produto.nome,
+        primeira.numero,
+        primeira.total,
+        primeira.valorCentavos,
+      ),
+      valorCentavos: primeira.valorCentavos,
+      metodo: input.metodo,
+      cliente: input.cliente,
+      origem: input.origem,
+    });
+    await db
+      .update(vendas)
+      .set({ providerRef: cobranca.providerRef, provider: cobranca.provider })
+      .where(eq(vendas.id, vendaId));
     await registrarEvento(db, {
       lojistaId: lojista.id,
       tipo: 'checkout',
-      acao: 'Pagamento recusado',
-      alvo: itemNome,
-      detalhes: { metodo: req.metodo, providerRef: result.providerRef },
+      acao: 'Cobrança criada',
+      alvo: `${faturaNumero} (${plano.metodoLabel})`,
+      detalhes: { valorCentavos: plano.totalCentavos, provider: cobranca.provider },
     });
-    return {
-      ok: false,
-      recusado: true,
-      erro: result.mensagemErro ?? 'Pagamento recusado pelo emissor de teste.',
-    };
-  }
-
-  const taxaCentavos = calcularTaxaCentavos(req.metodo, valorTotalCentavos, lojista.taxas);
-  const now = new Date();
-  const nowIso = now.toISOString();
-  const vendaId = `vnd_${createId('v').slice(-4)}`;
-  const existingFaturas = await db
-    .select({ id: faturas.id })
-    .from(faturas)
-    .where(eq(faturas.lojistaId, lojista.id));
-  const seq = 1201 + existingFaturas.length;
-  const faturaNumero = `INV-2026-${seq}`;
-  const faturaId = createId('fat');
-
-  const statusVenda = req.metodo === 'boleto' ? 'pendente' : 'aprovado';
-  const statusFatura = req.metodo === 'boleto' ? 'pendente' : 'paga';
-  const provNome = req.metodo === 'cartao' ? 'Stripe' : 'Mercado Pago';
-
-  await db.insert(vendas).values({
-    id: vendaId,
-    lojistaId: lojista.id,
-    produtoId,
-    clienteNome: cliente,
-    itemNome,
-    valorCentavos: valorTotalCentavos,
-    taxaCentavos,
-    metodo: req.metodo,
-    metodoLabel,
-    status: statusVenda,
-    parcelas: parcelasQtd,
-    provider: provNome,
-    providerRef: result.providerRef,
-    horaLabel: '09/dez · agora',
-    criadoEm: nowIso,
-  });
-
-  const boleto =
-    req.metodo === 'boleto'
-      ? gerarBoleto({ valorCentavos: valorTotalCentavos, nossoNumero: String(seq) })
-      : null;
-
-  await db.insert(faturas).values({
-    id: faturaId,
-    lojistaId: lojista.id,
-    numero: faturaNumero,
-    vendaId,
-    clienteNome: cliente,
-    itemNome: parcelasQtd > 1 ? `${itemNome} · ${parcelasQtd}×` : itemNome,
-    metodoLabel,
-    valorCentavos: valorTotalCentavos,
-    valorReembolsadoCentavos: 0,
-    status: statusFatura,
-    vencimento: boleto ? boleto.vencimentoBr : '09/12/2026',
-    dataLabel: '09/dez',
-    criadoEm: nowIso,
-  });
-
-  const planoParcelas =
-    req.metodo === 'cartao'
-      ? calcularParcelas(valorTotalCentavos, parcelasModo, parcelasQtd)
-      : [
-          {
-            numero: 1,
-            total: 1,
-            valorCentavos: valorTotalCentavos,
-            pagaAgora: req.metodo !== 'boleto',
-            diasVencimento: req.metodo === 'boleto' ? 3 : 0,
-          },
-        ];
-
-  for (const p of planoParcelas) {
-    await db.insert(parcelas).values({
-      id: createId('prc'),
-      lojistaId: lojista.id,
+    return montarResposta({
+      cobranca,
       vendaId,
-      faturaId,
-      numero: p.numero,
-      total: p.total,
-      valorCentavos: p.valorCentavos,
-      vencimento: somarDiasDataBr(now, p.diasVencimento),
-      status: p.pagaAgora ? 'paga' : 'pendente',
-      pagoEm: p.pagaAgora ? nowIso : null,
+      faturaNumero,
+      parcelaId: primeira.id,
+      valorTotalCentavos: plano.totalCentavos,
+      valorHojeCentavos: primeira.valorCentavos,
+      descontoCentavos: plano.descontoCentavos,
     });
+  } catch (err) {
+    // Nenhuma cobrança nasceu no provedor: remove o rascunho para não deixar fatura fantasma.
+    await removerVenda(db, venda);
+    throw err;
   }
+}
 
-  let pixEmv: string | undefined;
-  let pixQrSvg: string | undefined;
-  if (req.metodo === 'pix') {
-    pixEmv = gerarPixEmv({
-      chave: 'fita-demo-pix-exemplo@papelaria-aurora.exemplo',
-      nomeRecebedor: lojista.nomeLoja,
-      cidade: 'SAO PAULO',
-      valorCentavos: valorTotalCentavos,
-      txid: `FITA${seq}`,
-    });
-    pixQrSvg = gerarQrSvg(pixEmv);
-    await processarWebhookIdempotente(db, {
-      lojistaId: lojista.id,
-      eventoExternoId: createId('evt'),
-      origem: 'Mercado Pago',
-      tipo: 'payment.updated',
-      payload: {
-        action: 'payment.updated',
-        live_mode: false,
-        data: {
-          id: result.providerRef,
-          payment_method_id: 'pix',
-          transaction_amount: valorTotalCentavos / 100,
-          status: 'approved',
-          external_reference: faturaNumero,
-        },
-      },
-    });
-  } else if (req.metodo === 'cartao') {
-    await processarWebhookIdempotente(db, {
-      lojistaId: lojista.id,
-      eventoExternoId: createId('evt'),
-      origem: 'Stripe',
-      tipo: 'payment_intent.succeeded',
-      payload: {
-        type: 'payment_intent.succeeded',
-        livemode: false,
-        data: {
-          object: {
-            id: result.providerRef,
-            amount: valorTotalCentavos,
-            currency: 'brl',
-            status: 'succeeded',
-            number: faturaNumero,
-          },
-        },
-      },
-    });
+/** Gera uma nova cobrança para uma parcela pendente ou vencida (pagamento do restante). */
+export async function pagarParcela(
+  db: AppDb,
+  env: Env,
+  lojista: LojistaContext,
+  input: PagarParcelaInput,
+): Promise<CheckoutResposta> {
+  const [parcela] = await db
+    .select()
+    .from(parcelas)
+    .where(and(eq(parcelas.id, input.parcelaId), eq(parcelas.lojistaId, lojista.id)))
+    .limit(1);
+  if (!parcela) throw new RequestError('Parcela não encontrada para esta loja.', 'parcelaId', 404);
+  if (parcela.status !== 'pendente' && parcela.status !== 'vencida') {
+    throw new RequestError('Esta parcela não está em aberto.', 'parcelaId', 409);
   }
+  const [fatura] = await db.select().from(faturas).where(eq(faturas.id, parcela.faturaId)).limit(1);
+  if (!fatura) throw new RequestError('Fatura da parcela não encontrada.', 'parcelaId', 404);
 
-  const valorHojeCentavos = planoParcelas[0]?.valorCentavos ?? valorTotalCentavos;
-
+  const cobranca = await cobrar(db, env, {
+    parcelaId: parcela.id,
+    lojistaId: lojista.id,
+    faturaNumero: fatura.numero,
+    descricao: descricaoCobranca(
+      fatura.itemNome,
+      parcela.numero,
+      parcela.total,
+      parcela.valorCentavos,
+    ),
+    valorCentavos: parcela.valorCentavos,
+    metodo: input.metodo,
+    cliente: input.cliente,
+    origem: input.origem,
+  });
   await registrarEvento(db, {
     lojistaId: lojista.id,
     tipo: 'checkout',
-    acao: req.metodo === 'boleto' ? 'Boleto gerado' : 'Pagamento aprovado',
-    alvo: `${faturaNumero} (${metodoLabel})`,
-    detalhes: { valorCentavos: valorTotalCentavos, modo: result.modoLabel },
+    acao: 'Cobrança da parcela criada',
+    alvo: `${fatura.numero} · ${parcela.numero}/${parcela.total}`,
+    detalhes: { parcelaId: parcela.id, provider: cobranca.provider },
   });
+  return montarResposta({
+    cobranca,
+    vendaId: parcela.vendaId,
+    faturaNumero: fatura.numero,
+    parcelaId: parcela.id,
+    valorTotalCentavos: fatura.valorCentavos,
+    valorHojeCentavos: parcela.valorCentavos,
+    descontoCentavos: 0,
+  });
+}
 
+function descricaoCobranca(nome: string, numero: number, total: number, valor: number): string {
+  return total > 1 ? `${nome} — ${descreverParcela(valor, numero, total)}` : nome;
+}
+
+async function cobrar(
+  db: AppDb,
+  env: Env,
+  pedido: Parameters<typeof iniciarCobranca>[1],
+): Promise<CobrancaIniciada> {
+  const cobranca = await iniciarCobranca(env, pedido);
+  if (
+    pedido.metodo === 'pix' &&
+    !(cobranca.pixCopiaECola && validarPixEmv(cobranca.pixCopiaECola))
+  ) {
+    throw new ProviderError(
+      'Mercado Pago não devolveu um Pix copia e cola válido.',
+      'Mercado Pago',
+    );
+  }
+  if (pedido.metodo === 'boleto' && !cobranca.boleto) {
+    throw new ProviderError('Mercado Pago não devolveu o código do boleto.', 'Mercado Pago');
+  }
+  await db
+    .update(parcelas)
+    .set({
+      metodo: pedido.metodo,
+      provider: cobranca.provider,
+      providerRef: cobranca.providerRef,
+      providerPaymentRef: cobranca.providerPaymentRef ?? null,
+      status: 'pendente',
+    })
+    .where(eq(parcelas.id, pedido.parcelaId));
+  return cobranca;
+}
+
+function montarResposta(params: {
+  cobranca: CobrancaIniciada;
+  vendaId: string;
+  faturaNumero: string;
+  parcelaId: string;
+  valorTotalCentavos: number;
+  valorHojeCentavos: number;
+  descontoCentavos: number;
+}): CheckoutResposta {
+  const { cobranca } = params;
   return {
     ok: true,
-    vendaId,
-    faturaNumero,
-    status: statusVenda,
-    valorCobradoCentavos: valorTotalCentavos,
-    valorHojeCentavos,
-    descontoCentavos,
-    taxaCentavos,
-    provedor: `${provNome} · ${req.metodo === 'cartao' ? 'Cartão' : req.metodo === 'pix' ? 'Pix' : 'Boleto'}`,
-    modoLabel: result.modoLabel,
-    pixEmv,
-    pixQrSvg,
-    linhaDigitavel: boleto?.linhaDigitavel,
-    vencimentoBr: boleto?.vencimentoBr,
+    vendaId: params.vendaId,
+    faturaNumero: params.faturaNumero,
+    parcelaId: params.parcelaId,
+    status: 'pendente',
+    valorTotalCentavos: params.valorTotalCentavos,
+    valorHojeCentavos: params.valorHojeCentavos,
+    descontoCentavos: params.descontoCentavos,
+    provedor: cobranca.provider,
+    redirectUrl: cobranca.redirectUrl,
+    pixEmv: cobranca.pixCopiaECola,
+    pixQrSvg: cobranca.pixCopiaECola ? gerarQrSvg(cobranca.pixCopiaECola) : undefined,
+    linhaDigitavel: cobranca.boleto?.codigo,
+    boletoUrl: cobranca.boleto?.url,
+    vencimentoBr: cobranca.boleto?.vencimentoIso
+      ? dataBr(new Date(cobranca.boleto.vencimentoIso))
+      : undefined,
   };
 }

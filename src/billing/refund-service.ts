@@ -1,12 +1,15 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { createId } from '../auth';
 import type { AppDb } from '../db/client';
-import { faturas, reembolsos, vendas } from '../db/schema';
+import { faturas, parcelas, reembolsos } from '../db/schema';
+import { ProviderError, RequestError } from '../errors';
 import type { Env, LojistaContext } from '../types';
 import { registrarEvento } from './audit';
-import { enforceTestGuard } from './guard';
+import { dataLabel } from './dates';
+import { mercadoPagoGateway } from './gateways/mercadopago';
+import { stripeGateway } from './gateways/stripe';
+import { recalcularFatura } from './ledger';
 import { formatBrlCentavos } from './money';
-import { getPaymentProvider } from './provider';
 
 export interface EmitirReembolsoInput {
   faturaNumero: string;
@@ -14,20 +17,16 @@ export interface EmitirReembolsoInput {
   valorCentavos: number;
   motivo: string;
   motivoOutro?: string;
-  clientMode?: string;
 }
 
 export interface EmitirReembolsoResultado {
-  ok: boolean;
-  erro?: string;
-  campo?: string;
-  reembolsoId?: string;
-  faturaNumero?: string;
-  valorCentavos?: number;
-  motivoFinal?: string;
-  metodoLabel?: string;
-  clienteNome?: string;
-  modoLabel?: string;
+  ok: true;
+  reembolsoId: string;
+  faturaNumero: string;
+  valorCentavos: number;
+  motivoFinal: string;
+  metodoLabel: string;
+  clienteNome: string;
 }
 
 export function validarReembolsoInput(params: {
@@ -59,28 +58,60 @@ export function validarReembolsoInput(params: {
   return { motivoFinal: motivoTrim };
 }
 
+type ParcelaRow = typeof parcelas.$inferSelect;
+
+async function estornarNoProvedor(
+  env: Env,
+  parcela: ParcelaRow,
+  valorCentavos: number,
+  motivo: string,
+  reembolsoId: string,
+): Promise<void> {
+  const paymentRef = parcela.providerPaymentRef;
+  if (!paymentRef) {
+    throw new ProviderError(
+      `A parcela ${parcela.numero}/${parcela.total} não tem pagamento confirmado no provedor.`,
+      parcela.provider,
+    );
+  }
+  const idempotencyKey = `fita-${reembolsoId}-${parcela.id}`;
+  if (parcela.provider === 'Stripe') {
+    await stripeGateway(env).reembolsar({
+      paymentIntentId: paymentRef,
+      valorCentavos,
+      motivo,
+      idempotencyKey,
+    });
+  } else {
+    await mercadoPagoGateway(env).reembolsar({
+      paymentId: paymentRef,
+      valorCentavos,
+      idempotencyKey,
+    });
+  }
+}
+
+/** Estorna no provedor, parcela a parcela (da mais recente para a mais antiga), e só então registra. */
 export async function emitirReembolso(
   db: AppDb,
   env: Env,
   lojista: LojistaContext,
   input: EmitirReembolsoInput,
 ): Promise<EmitirReembolsoResultado> {
-  await enforceTestGuard(db, env, lojista.id, 'este reembolso', input.clientMode);
-
-  const fatRows = await db
+  const [fat] = await db
     .select()
     .from(faturas)
     .where(and(eq(faturas.lojistaId, lojista.id), eq(faturas.numero, input.faturaNumero)))
     .limit(1);
-  const fat = fatRows[0];
-  if (!fat) {
-    return { ok: false, erro: 'Fatura não encontrada para esta loja.', campo: 'f-fatura' };
-  }
-  if (fat.status !== 'paga') {
-    return { ok: false, erro: 'Apenas faturas pagas podem ser reembolsadas.', campo: 'f-fatura' };
+  if (!fat) throw new RequestError('Fatura não encontrada para esta loja.', 'f-fatura', 404);
+  if (fat.status !== 'paga' && fat.status !== 'parcial') {
+    throw new RequestError(
+      'Apenas faturas com pagamento confirmado podem ser reembolsadas.',
+      'f-fatura',
+    );
   }
 
-  const disponivel = fat.valorCentavos - fat.valorReembolsadoCentavos;
+  const disponivel = fat.valorPagoCentavos - fat.valorReembolsadoCentavos;
   const valorCentavos = input.tipo === 'total' ? disponivel : input.valorCentavos;
   const validacao = validarReembolsoInput({
     disponivelCentavos: disponivel,
@@ -89,77 +120,103 @@ export async function emitirReembolso(
     motivoOutro: input.motivoOutro,
   });
   if (validacao.erro || !validacao.motivoFinal) {
-    return { ok: false, erro: validacao.erro, campo: validacao.campo };
+    throw new RequestError(validacao.erro ?? 'Reembolso inválido.', validacao.campo);
   }
 
-  const metodoKind = /^pix/i.test(fat.metodoLabel)
-    ? 'pix'
-    : /^boleto/i.test(fat.metodoLabel)
-      ? 'boleto'
-      : 'cartao';
-  const provider = getPaymentProvider(env);
-  const res = await provider.reembolsar({
-    providerRef: fat.vendaId,
-    valorCentavos,
-    motivo: validacao.motivoFinal,
-    metodo: metodoKind,
-  });
-
+  const pagas = await db
+    .select()
+    .from(parcelas)
+    .where(and(eq(parcelas.faturaId, fat.id), eq(parcelas.status, 'paga')))
+    .orderBy(desc(parcelas.numero));
   const reembolsoId = createId('ref');
-  const nowIso = new Date().toISOString();
-  await db.insert(reembolsos).values({
-    id: reembolsoId,
-    lojistaId: lojista.id,
-    faturaId: fat.id,
-    faturaNumero: fat.numero,
-    clienteNome: fat.clienteNome,
-    metodoLabel: fat.metodoLabel.replace(/ · \d+×/, ''),
-    valorCentavos,
-    motivo: validacao.motivoFinal,
-    tipo: input.tipo,
-    status: 'concluido',
-    dataLabel: '09/dez',
-    criadoEm: nowIso,
-  });
+  let restante = valorCentavos;
+  let feito = 0;
+  let falha: unknown = null;
 
-  const novoTotalReembolsado = fat.valorReembolsadoCentavos + valorCentavos;
-  const totalmenteReembolsada = novoTotalReembolsado >= fat.valorCentavos;
-  await db
-    .update(faturas)
-    .set({
-      valorReembolsadoCentavos: novoTotalReembolsado,
-      status: totalmenteReembolsada ? 'reembolsada' : 'paga',
-    })
-    .where(and(eq(faturas.id, fat.id), eq(faturas.lojistaId, lojista.id)));
-
-  if (totalmenteReembolsada) {
+  for (const parcela of pagas) {
+    const reembolsavel = parcela.valorCentavos - parcela.valorReembolsadoCentavos;
+    const parte = Math.min(restante, reembolsavel);
+    if (parte <= 0) continue;
+    try {
+      await estornarNoProvedor(env, parcela, parte, validacao.motivoFinal, reembolsoId);
+    } catch (err) {
+      falha = err;
+      break;
+    }
     await db
-      .update(vendas)
-      .set({ status: 'reembolsado' })
-      .where(and(eq(vendas.id, fat.vendaId), eq(vendas.lojistaId, lojista.id)));
+      .update(parcelas)
+      .set({ valorReembolsadoCentavos: parcela.valorReembolsadoCentavos + parte })
+      .where(eq(parcelas.id, parcela.id));
+    feito += parte;
+    restante -= parte;
+    if (restante === 0) break;
   }
 
-  await registrarEvento(db, {
-    lojistaId: lojista.id,
-    tipo: 'reembolso',
-    acao: `Reembolso ${input.tipo}`,
-    alvo: fat.numero,
-    detalhes: {
-      valorCentavos,
-      motivo: validacao.motivoFinal,
-      reembolsoRef: res.reembolsoRef,
-      modo: res.modoLabel,
-    },
-  });
+  if (feito > 0)
+    await registrarReembolso(
+      db,
+      lojista.id,
+      fat,
+      reembolsoId,
+      feito,
+      validacao.motivoFinal,
+      input.tipo,
+    );
+  if (falha) throw falha;
 
   return {
     ok: true,
     reembolsoId,
     faturaNumero: fat.numero,
-    valorCentavos,
+    valorCentavos: feito,
     motivoFinal: validacao.motivoFinal,
     metodoLabel: fat.metodoLabel,
     clienteNome: fat.clienteNome,
-    modoLabel: res.modoLabel,
   };
+}
+
+async function registrarReembolso(
+  db: AppDb,
+  lojistaId: string,
+  fat: typeof faturas.$inferSelect,
+  reembolsoId: string,
+  valorCentavos: number,
+  motivo: string,
+  tipo: 'total' | 'parcial',
+): Promise<void> {
+  const agora = new Date();
+  await db.insert(reembolsos).values({
+    id: reembolsoId,
+    lojistaId,
+    faturaId: fat.id,
+    faturaNumero: fat.numero,
+    clienteNome: fat.clienteNome,
+    metodoLabel: fat.metodoLabel.replace(/ · .+$/, ''),
+    valorCentavos,
+    motivo,
+    tipo,
+    status: 'concluido',
+    dataLabel: dataLabel(agora),
+    criadoEm: agora.toISOString(),
+  });
+  const totalReembolsado = fat.valorReembolsadoCentavos + valorCentavos;
+  await db
+    .update(faturas)
+    .set({ valorReembolsadoCentavos: totalReembolsado })
+    .where(eq(faturas.id, fat.id));
+  if (totalReembolsado >= fat.valorPagoCentavos) {
+    // Tudo o que foi pago voltou: as parcelas futuras deixam de ser cobráveis.
+    await db
+      .update(parcelas)
+      .set({ status: 'cancelada' })
+      .where(and(eq(parcelas.faturaId, fat.id), eq(parcelas.status, 'pendente')));
+  }
+  await recalcularFatura(db, fat.id);
+  await registrarEvento(db, {
+    lojistaId,
+    tipo: 'reembolso',
+    acao: `Reembolso ${tipo}`,
+    alvo: fat.numero,
+    detalhes: { valorCentavos, motivo, reembolsoId },
+  });
 }
