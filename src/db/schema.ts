@@ -5,13 +5,7 @@ export const lojistas = sqliteTable('lojistas', {
   nomeLoja: text('nome_loja').notNull(),
   email: text('email').notNull().unique(),
   senhaHash: text('senha_hash').notNull(),
-  planoId: text('plano_id').notNull().default('pro'),
-  assinaturaStatus: text('assinatura_status').notNull().default('ativa'),
-  proximaCobranca: text('proxima_cobranca').notNull().default('01/jan/2027'),
-  cartaoResumo: text('cartao_resumo').notNull().default('cartão •••• 4242'),
   taxasJson: text('taxas_json').notNull(),
-  chavesJson: text('chaves_json').notNull(),
-  isDemo: integer('is_demo').notNull().default(0),
   criadoEm: text('criado_em').notNull(),
 });
 
@@ -72,6 +66,7 @@ export const faturas = sqliteTable('faturas', {
   itemNome: text('item_nome').notNull(),
   metodoLabel: text('metodo_label').notNull(),
   valorCentavos: integer('valor_centavos').notNull(),
+  valorPagoCentavos: integer('valor_pago_centavos').notNull().default(0),
   valorReembolsadoCentavos: integer('valor_reembolsado_centavos').notNull().default(0),
   status: text('status').notNull(),
   vencimento: text('vencimento').notNull(),
@@ -90,6 +85,12 @@ export const parcelas = sqliteTable('parcelas', {
   vencimento: text('vencimento').notNull(),
   status: text('status').notNull(),
   pagoEm: text('pago_em'),
+  metodo: text('metodo').notNull().default('cartao'),
+  provider: text('provider').notNull().default('Stripe'),
+  providerRef: text('provider_ref'),
+  providerPaymentRef: text('provider_payment_ref'),
+  valorReembolsadoCentavos: integer('valor_reembolsado_centavos').notNull().default(0),
+  taxaCentavos: integer('taxa_centavos').notNull().default(0),
 });
 
 export const assinaturas = sqliteTable('assinaturas', {
@@ -102,6 +103,7 @@ export const assinaturas = sqliteTable('assinaturas', {
   proximoCiclo: text('proximo_ciclo').notNull(),
   precoCentavos: integer('preco_centavos').notNull(),
   status: text('status').notNull(),
+  providerRef: text('provider_ref'),
   criadoEm: text('criado_em').notNull(),
 });
 

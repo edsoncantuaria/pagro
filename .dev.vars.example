@@ -1,0 +1,28 @@
+# Nomes das variáveis da Fita. Em produção use `wrangler secret put <NOME>`;
+# em desenvolvimento copie para .dev.vars (ignorado pelo git) e preencha.
+
+# URL pública do app (opcional; sem ela usa a origem da requisição)
+APP_URL=
+# Provedor do cartão: stripe (padrão) ou mercadopago
+CARD_PROVIDER=
+
+# Stripe
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_API_BASE=
+
+# Mercado Pago
+MP_ACCESS_TOKEN=
+MP_WEBHOOK_SECRET=
+MP_API_BASE=
+
+# SMTP (recuperação de senha)
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
+
+# Seed opcional (npm run seed, só banco local)
+SEED_EMAIL=
+SEED_PASSWORD=
