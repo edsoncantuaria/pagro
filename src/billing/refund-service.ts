@@ -46,7 +46,7 @@ export function validarReembolsoInput(params: {
   }
   const motivoTrim = params.motivo.trim();
   if (!motivoTrim) {
-    return { erro: 'Escolha o motivo do reembolso para registrar na fita.', campo: 'f-motivo' };
+    return { erro: 'Escolha o motivo do reembolso para registrar no extrato.', campo: 'f-motivo' };
   }
   if (motivoTrim === 'Outro') {
     const det = (params.motivoOutro ?? '').trim();
@@ -74,7 +74,7 @@ async function estornarNoProvedor(
       parcela.provider,
     );
   }
-  const idempotencyKey = `fita-${reembolsoId}-${parcela.id}`;
+  const idempotencyKey = `pagro-${reembolsoId}-${parcela.id}`;
   if (parcela.provider === 'Stripe') {
     await stripeGateway(env).reembolsar({
       paymentIntentId: paymentRef,

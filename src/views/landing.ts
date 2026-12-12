@@ -1,126 +1,241 @@
 import { FAVICON } from './layout';
 
+const ROTA: Array<{ n: string; titulo: string; texto: string; onde: string }> = [
+  {
+    n: '01',
+    titulo: 'Checkout',
+    texto:
+      'O preço vem do produto no banco. Cartão abre a página hospedada do provedor; Pix e boleto saem do Mercado Pago.',
+    onde: 'POST /api/checkout',
+  },
+  {
+    n: '02',
+    titulo: 'Provedor',
+    texto:
+      'Stripe cobra cartão e assinaturas. Mercado Pago gera Pix e boleto. Um adaptador por provedor, mesmo modelo por dentro.',
+    onde: 'src/billing/gateways/',
+  },
+  {
+    n: '03',
+    titulo: 'Webhook assinado',
+    texto:
+      'Nada vira pago sem assinatura verificada (HMAC, comparação em tempo constante) ou consulta direta ao provedor.',
+    onde: 'POST /webhooks/stripe · /webhooks/mercadopago',
+  },
+  {
+    n: '04',
+    titulo: 'Livro de parcelas',
+    texto:
+      'Cada parcela é uma cobrança real. Fatura e venda recalculam o status a partir delas, com idempotência por evento.',
+    onde: 'src/billing/ledger.ts',
+  },
+  {
+    n: '05',
+    titulo: 'Conciliação',
+    texto:
+      'Compara o que a base registrou com o extrato de cada provedor no mês. Divergência exige motivo e nunca sobrescreve valor.',
+    onde: 'src/conciliacao/',
+  },
+];
+
+const ENTREGA: Array<[string, string, string]> = [
+  [
+    'Checkout',
+    '/checkout',
+    'Cartão à vista, parcelado em 2–12× sem juros ou 50% agora + 50% em 30 dias; Pix com QR e copia e cola; boleto com linha digitável.',
+  ],
+  [
+    'Assinaturas',
+    '/planos',
+    'Planos mensais no Stripe Checkout: pausa, nova tentativa, reativação e cancelamento no fim do ciclo.',
+  ],
+  [
+    'Faturas e recibos',
+    '/faturas',
+    'Fatura numerada por venda, recibo em texto e exportação em CSV.',
+  ],
+  [
+    'Reembolsos',
+    '/reembolso',
+    'Total ou parcial, motivo obrigatório, distribuído pelas parcelas pagas via API do provedor.',
+  ],
+  [
+    'Conciliação',
+    '/conciliacao',
+    'Extrato do provedor contra o livro interno, CSV de conciliação e extrato contábil.',
+  ],
+  [
+    'Webhooks',
+    '/webhooks',
+    'Entregas com status HTTP, tentativas e reenvio manual dos eventos que falharam.',
+  ],
+  [
+    'Configurações',
+    '/configuracoes',
+    'Taxas por método, desconto do Pix e estado das integrações, sem expor segredo.',
+  ],
+];
+
+const ESTADOS: Array<[string, string, string]> = [
+  [
+    'stamp',
+    'Pago',
+    'O provedor confirmou, por webhook assinado ou por consulta direta. Só então a parcela baixa.',
+  ],
+  [
+    'stamp amber',
+    'Pendente',
+    'Pix gerado ou boleto emitido e ainda não compensado. Aparece como divergência na conciliação até compensar.',
+  ],
+  [
+    'stamp red',
+    'Falhou',
+    'Cobrança recusada ou vencida, ou entrega de webhook com erro (HTTP 500). O motivo fica registrado e a entrega pode ser reenviada.',
+  ],
+];
+
+const VARIAVEIS = `APP_URL=
+CARD_PROVIDER=            # stripe (padrão) ou mercadopago
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+MP_ACCESS_TOKEN=
+MP_WEBHOOK_SECRET=
+SMTP_HOST=  SMTP_PORT=  SMTP_USER=  SMTP_PASS=  SMTP_FROM=`;
+
+function renderRota(): string {
+  return ROTA.map(
+    (e) =>
+      `<li class="rota-etapa"><span class="n">${e.n}</span><h3>${e.titulo}</h3><p>${e.texto}</p><code>${e.onde}</code></li>`,
+  ).join('');
+}
+
+function renderEntrega(): string {
+  return ENTREGA.map(
+    ([nome, rota, texto]) =>
+      `<tr><td data-label="Módulo"><strong>${nome}</strong></td><td data-label="Rota" class="mono small">${rota}</td><td data-label="O que faz">${texto}</td></tr>`,
+  ).join('');
+}
+
+function renderEstados(): string {
+  return ESTADOS.map(
+    ([cls, nome, texto]) =>
+      `<div class="estado"><span class="${cls}">${nome}</span><p>${texto}</p></div>`,
+  ).join('');
+}
+
 export function renderLandingPage(): string {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fita — Eu recebo, concilio e comprovo. Starter de pagamentos.</title>
-<meta name="description" content="Fita é o starter reutilizável de pagamentos: Stripe + Mercado Pago, checkout, assinaturas, faturas, reembolso e conciliação.">
+<title>Pagro — Starter de pagamentos para Cloudflare Workers + D1</title>
+<meta name="description" content="Pagro é um starter reutilizável de pagamentos: Stripe (cartão e assinaturas) e Mercado Pago (Pix e boleto) com checkout, webhook assinado, faturas, reembolso e conciliação em Cloudflare Workers + D1.">
 <link rel="icon" href="${FAVICON}">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Fita — Eu recebo, concilio e comprovo.">
-<meta property="og:description" content="Starter de pagamentos com Stripe e Mercado Pago: checkout, assinaturas, faturas, reembolso e conciliação.">
+<meta property="og:title" content="Pagro — Starter de pagamentos">
+<meta property="og:description" content="Stripe e Mercado Pago numa base só, em Cloudflare Workers + D1: checkout, webhook assinado, faturas, reembolso e conciliação.">
 <meta property="og:image" content="/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#ECE5D1">
-<link rel="stylesheet" href="/css/fita.css">
+<meta name="theme-color" content="#B7791F">
+<link rel="stylesheet" href="/css/pagro.css">
 </head>
-<body>
+<body class="landing">
 <header class="landing-head">
   <div class="wrap">
-    <a href="/" class="flex" style="gap:12px">
-      <span class="brand-mark">F</span>
-      <span><span class="brand-name">FITA</span><br><span class="brand-sub">Starter de pagamentos</span></span>
+    <a href="/" class="flex" style="gap:12px" aria-label="Pagro, início">
+      <span class="brand-mark">P</span>
+      <span><span class="brand-name">PAGRO</span><br><span class="brand-sub">Starter de pagamentos</span></span>
     </a>
-    <nav class="flex flex-wrap" style="gap:20px;font-size:var(--t-1);font-weight:600">
-      <a href="#como-funciona" class="muted">Como funciona</a>
-      <a href="#recursos" class="muted">Recursos</a>
-      <a href="/login" class="muted">Entrar</a>
+    <nav class="flex flex-wrap" style="gap:20px;font-size:var(--t-1);font-weight:700">
+      <a href="#rota">Rota do pagamento</a>
+      <a href="#entrega">O que entrega</a>
+      <a href="#reaproveitar">Reaproveitar</a>
+      <a href="/login">Entrar</a>
       <a href="/cadastro" class="btn btn-dark btn-sm">Criar conta</a>
-      
     </nav>
   </div>
 </header>
 
 <main>
   <section class="hero">
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <p class="eyebrow">Stripe + Mercado Pago · um só starter</p>
-        <h1>Eu recebo.<br>Eu concilio.<br><em>Eu comprovo.</em></h1>
-        <p class="lead">A Fita é a base de pagamentos que eu reaproveito em todos os meus sistemas: checkout em cartão, Pix e boleto, assinaturas, faturas, reembolso e conciliação — sem planilha.</p>
+    <div class="wrap">
+      <p class="eyebrow">Cloudflare Workers + D1 · Hono · Drizzle</p>
+      <h1>Stripe e Mercado Pago <em>numa base só.</em></h1>
+      <p class="lead">Um starter de pagamentos para você reaproveitar: checkout com cartão, Pix e boleto, assinaturas, faturas, reembolso, webhook assinado e conciliação. Clone, preencha as variáveis e siga a rota do pagamento.</p>
+      <div class="hero-cta">
+        <a href="/cadastro" class="btn btn-primary">Abrir o painel <span class="arrow">→</span></a>
+        <a href="#rota" class="btn btn-ghost">Ver a rota do pagamento</a>
+      </div>
+      <div class="hero-facts"><span>Cartão, Pix e boleto</span><span>Parcelas de 2 a 12×</span><span>Webhooks assinados</span><span>Conciliação em CSV</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="rota" style="padding-top:8px">
+    <div class="wrap">
+      <div class="card rota">
+        <div class="card-head"><h3>Rota do pagamento</h3></div>
+        <ol class="rota-lista">${renderRota()}</ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="entrega" style="padding-top:24px">
+    <div class="wrap">
+      <p class="eyebrow">O que a base entrega</p>
+      <h2 data-rev>Cada módulo tem rota, tela e teste.</h2>
+      <div class="card sheet mt24">
+        <div class="table-wrap">
+          <table class="t-stack">
+            <thead><tr><th>Módulo</th><th>Rota</th><th>O que faz</th></tr></thead>
+            <tbody>${renderEntrega()}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:24px">
+    <div class="wrap">
+      <p class="eyebrow">Três estados, sempre com ícone e rótulo</p>
+      <h2 data-rev>Pago, pendente ou falhou.<br>Sem meio-termo escondido.</h2>
+      <div class="card estados mt24">${renderEstados()}</div>
+    </div>
+  </section>
+
+  <section class="section" id="reaproveitar" style="padding-top:24px">
+    <div class="wrap">
+      <p class="eyebrow">Como reaproveitar</p>
+      <h2 data-rev>Configuração por variáveis de ambiente.</h2>
+      <p class="sec-sub">As credenciais entram no Worker por variável (<code>.dev.vars</code> localmente, <code>wrangler secret put</code> em produção). Sem as variáveis de um provedor, o que depende dele responde 503 dizendo quais faltam; nada simula cobrança.</p>
+      <div class="split mt24">
+        <div class="card">
+          <div class="card-head"><h3>Variáveis</h3></div>
+          <pre class="json-box" style="margin-top:0">${VARIAVEIS}</pre>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Passos</h3></div>
+          <ol class="passos">
+            <li><code>npm ci</code> e copie <code>.dev.vars.example</code> para <code>.dev.vars</code>.</li>
+            <li><code>npx wrangler d1 create pagro-db</code> e cole o <code>database_id</code> em <code>wrangler.jsonc</code>.</li>
+            <li><code>npm run db:migrate:local</code>, depois <code>npm run dev</code>.</li>
+            <li>Ajuste taxas em <code>config/taxas.json</code>; cadastre produtos e planos em <code>/planos</code>.</li>
+            <li>Registre as duas URLs de webhook nos painéis dos provedores e confira <code>/health</code>.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:24px">
+    <div class="wrap">
+      <div class="card limites" id="limites">
+        <div class="card-head"><h3>Limites</h3></div>
+        <p>Não é ERP contábil, não emite nota fiscal (NF-e/NFS-e), não faz split de marketplace e nunca vê nem guarda número de cartão: o cartão é pago na página hospedada do provedor. Pix exige chave Pix cadastrada na conta Mercado Pago dona do token.</p>
         <div class="hero-cta">
-          <a href="/cadastro" class="btn btn-primary">Criar minha conta <span class="arrow">→</span></a>
+          <a href="/cadastro" class="btn btn-primary">Abrir o painel <span class="arrow">→</span></a>
           <a href="/login" class="btn btn-ghost">Entrar</a>
         </div>
-        <div class="hero-facts"><span>Cartão, Pix e boleto</span><span>Webhooks assinados</span><span>Conciliação em CSV</span></div>
-      </div>
-
-      <div class="printer" aria-label="Estrutura do recibo da Fita">
-        <div class="slot" aria-hidden="true"></div>
-        <div class="receipt" id="hero-receipt">
-          <h4>Recibo — como a Fita registra</h4>
-          <div class="r-dash"></div>
-          <div class="r-line print-line" style="animation-delay:120ms"><span>Valor do produto</span><span>cadastrado por você</span></div>
-          <div class="r-line print-line" style="animation-delay:200ms"><span>Desconto Pix</span><span>conforme config</span></div>
-          <div class="r-line print-line" style="animation-delay:280ms"><span>Taxa do provedor</span><span>do pagamento real</span></div>
-          <div class="r-dash"></div>
-          <div class="r-total print-line" style="animation-delay:360ms"><span>Você recebe</span><span>valor − taxa</span></div>
-          <div class="r-dash"></div>
-          <p class="r-center">Baixa só após confirmação do provedor</p>
-          <p class="center mt16"><span class="stamp animate">Aprovado</span></p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="como-funciona">
-    <div class="wrap">
-      <p class="eyebrow">O ciclo fecha</p>
-      <h2 data-rev>Da venda ao extrato,<br>sem nada pela metade.</h2>
-      <p class="sec-sub">Cada cobrança nasce no checkout, vira fatura e recibo, pode ser reembolsada com motivo e aparece na conciliação. Se um número não bate, a Fita mostra onde.</p>
-      <div class="steps">
-        <div class="card step" data-rev><h3>Eu vendo</h3><p>Checkout com cartão (à vista, parcelado em 2–12× sem juros ou 50% agora + 50% em 30 dias), Pix com QR e copia e cola, e boleto com linha digitável.</p></div>
-        <div class="card step" data-rev><h3>Eu acompanho</h3><p>Painel de receitas, faturas e assinaturas. Cada venda tem recibo, cada assinatura tem ciclo, cada falha tem motivo e tentativa de novo.</p></div>
-        <div class="card step" data-rev><h3>Eu fecho o mês</h3><p>Conciliação Stripe × Mercado Pago × extrato, com divergência marcada e exportação em CSV. Reembolso com motivo e estorno registrado.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="recursos" style="padding-top:0">
-    <div class="wrap">
-      <p class="eyebrow">O que vem dentro</p>
-      <h2 data-rev>Tudo que billing precisa.<br>Nada que ele não precisa.</h2>
-      <div class="receipt sheet">
-        <h4>Fita — itens do starter</h4>
-        <div class="r-dash"></div>
-        <div class="item-grid">
-          <div class="item"><span class="n">01</span><div><h3>Checkout triplo</h3><p>Cartão, Pix e boleto no mesmo fluxo, com parcelamento, 50% + 50% e desconto no Pix.</p></div></div>
-          <div class="item"><span class="n">02</span><div><h3>Assinaturas</h3><p>Planos mensais com pausa, retentativa e cancelamento — cobrança recorrente confirmada pelo provedor.</p></div></div>
-          <div class="item"><span class="n">03</span><div><h3>Faturas e recibos</h3><p>Fatura numerada por venda, recibo que imprime linha a linha e download em texto. Nada de comprovante improvisado.</p></div></div>
-          <div class="item"><span class="n">04</span><div><h3>Reembolso com motivo</h3><p>Parcial ou total, com motivo obrigatório e registro no extrato. O cliente vê o estorno no mesmo lugar onde pagou.</p></div></div>
-          <div class="item"><span class="n">05</span><div><h3>Conciliação</h3><p>Stripe e Mercado Pago lado a lado com o extrato. Divergência de centavo aparece — e some quando eu resolvo.</p></div></div>
-          <div class="item"><span class="n">06</span><div><h3>Webhooks à prova</h3><p>Eventos com entrega, tentativa e reenvio. Assinatura verificada em HMAC-SHA256, idempotência e fila de reprocessamento.</p></div></div>
-          <div class="item"><span class="n">07</span><div><h3>Pagamento confirmado de verdade</h3><p>Nada fica aprovado sem webhook assinado ou consulta ao provedor. O cartão passa pelo checkout hospedado: a Fita nunca vê o número.</p></div></div>
-          <div class="item"><span class="n">08</span><div><h3>Dois provedores, um só modelo</h3><p>Stripe e Mercado Pago falam a mesma língua dentro da Fita: mesma venda, mesma fatura, mesmo recibo.</p></div></div>
-          <div class="item"><span class="n">09</span><div><h3>Exportação real</h3><p>CSV de conciliação, de faturas e extrato contábil pronto para o contador, com os mesmos números da tela.</p></div></div>
-        </div>
-        <div class="r-total"><span>9 itens</span><span>tudo no mesmo modelo</span></div>
-      </div>
-
-      <div class="price-note" id="nao-faz" data-rev>
-        <strong style="color:var(--text)">O que a Fita não faz.</strong>
-        Não é ERP contábil, não emite nota fiscal (NF-e/NFS-e), não faz split de marketplace e não guarda dados de cartão.
-      </div>
-    </div>
-  </section>
-
-  <section class="section" style="padding-top:0">
-    <div class="wrap">
-      <p class="eyebrow">Dúvidas de quem vai usar</p>
-      <h2 data-rev>Perguntas diretas, respostas diretas.</h2>
-      <div class="faq mt24">
-        <details class="faq-item"><summary>Preciso de conta nos provedores?</summary><p>Sim: Stripe para cartão e assinaturas, Mercado Pago para Pix e boleto. As credenciais entram por variável de ambiente no Worker, como descrito no README.</p></details>
-        <details class="faq-item"><summary>E se o cliente pagar metade agora e metade depois?</summary><p>O checkout oferece 50%+50%: a primeira metade entra na hora e a segunda vira uma parcela com vencimento em 30 dias e baixa própria na fatura.</p></details>
-        <details class="faq-item"><summary>O que acontece se um webhook falhar?</summary><p>A entrega fica marcada como HTTP 500 com o número de tentativas. Eu reenvio com um clique até o 200 OK — e a idempotência garante que nada é duplicado.</p></details>
-        <details class="faq-item"><summary>Pix, boleto e cartão caem na mesma conciliação?</summary><p>Sim. A conciliação compara o que a Fita registrou com o que Stripe e Mercado Pago liberaram, por método. Boleto não compensado aparece como divergência até compensar.</p></details>
-        <details class="faq-item"><summary>Serve para os meus outros sistemas?</summary><p>É para isso que ela existe: a Fita é a base de billing reutilizável com produtos, planos e taxas configuráveis por loja.</p></details>
-      </div>
-      <div class="hero-cta mt32">
-        <a href="/cadastro" class="btn btn-primary">Criar minha conta <span class="arrow">→</span></a>
-        <a href="/login" class="btn btn-ghost">Entrar</a>
       </div>
     </div>
   </section>
@@ -128,11 +243,11 @@ export function renderLandingPage(): string {
 
 <footer class="footer">
   <div class="wrap">
-    <span><strong style="color:var(--text)">FITA</strong> — starter de pagamentos · Stripe + Mercado Pago · licença MIT.</span>
-    <span class="mono">Edson Cantuaria · dezembro/2026</span>
+    <span><strong>PAGRO</strong> — starter de pagamentos · Stripe + Mercado Pago · licença MIT.</span>
+    <span class="mono">Cloudflare Workers + D1</span>
   </div>
 </footer>
-<script src="/js/fita.js"></script>
+<script src="/js/pagro.js"></script>
 </body>
 </html>`;
 }

@@ -25,7 +25,7 @@ const FONTES: Fonte[] = [
 ];
 
 /**
- * Compara, no mês corrente, o que a Fita registrou como pago com o que o provedor informa.
+ * Compara, no mês corrente, o que a Pagro registrou como pago com o que o provedor informa.
  * Fontes de provedores não configurados ficam de fora; resolver divergência não altera os valores.
  */
 export async function sincronizarExtratos(
@@ -88,7 +88,7 @@ export async function sincronizarExtratos(
         ? 'Sistema e extrato do provedor conferem.'
         : mantemResolvido
           ? (anterior?.resolvidoMotivo ?? '')
-          : `Diferença de ${formatBrlCentavos(divergencia)} entre a Fita e o provedor.`;
+          : `Diferença de ${formatBrlCentavos(divergencia)} entre a Pagro e o provedor.`;
     const valores = {
       lojistaId: lojista.id,
       fonte: fonte.rotulo,

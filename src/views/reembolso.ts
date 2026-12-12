@@ -45,7 +45,7 @@ export function renderReembolsoPage(
         `<td data-label="Método">${renderMetodoBadge(r.metodoLabel)}</td>` +
         `<td data-label="Motivo">${esc(r.motivo)}</td>` +
         `<td class="muted" data-label="Data">${esc(r.dataLabel)}</td>` +
-        `<td class="num" data-label="Valor estornado"><strong style="color:var(--red)">− ${esc(formatBrlCentavos(r.valorCentavos))}</strong></td></tr>`,
+        `<td class="num" data-label="Valor estornado"><strong style="color:var(--falhou)">− ${esc(formatBrlCentavos(r.valorCentavos))}</strong></td></tr>`,
     )
     .join('');
 
@@ -89,7 +89,7 @@ export function renderReembolsoPage(
               <option value="Cobrança duplicada">Cobrança duplicada</option>
               <option value="Outro">Outro</option>
             </select>
-            <p class="err-msg">Escolha o motivo do reembolso para registrar na fita.</p>
+            <p class="err-msg">Escolha o motivo do reembolso para registrar no extrato.</p>
           </div>
 
           <div class="field" id="f-outro" hidden>
@@ -121,10 +121,10 @@ export function renderReembolsoPage(
           <div class="r-dash"></div>
           <div class="r-total"><span id="r-total-lbl">Total da fatura</span><span id="r-total-val">${primeira ? esc(formatBrlCentavos(primeira.valorCentavos)) : 'R$ 0,00'}</span></div>
           <div class="r-dash"></div>
-          <p class="r-center" id="r-meta">Elegível para estorno parcial ou total<br>${esc(lojista.nomeLoja)}</p>
-          <p class="center mt16"><span class="stamp" id="r-stamp">Paga</span></p>
+          <p class="r-center" id="r-meta">${primeira ? 'Elegível para estorno parcial ou total' : 'Nenhuma fatura paga para estornar'}<br>${esc(lojista.nomeLoja)}</p>
+          <p class="center mt16"><span class="stamp${primeira ? '' : ' ghost'}" id="r-stamp">${primeira ? 'Paga' : 'Sem fatura'}</span></p>
         </div>
-        <p class="small muted mt16 center" id="r-hint">Prévia da fatura selecionada. Quando o estorno for confirmado, o recibo recebe o carimbo de reembolsado.</p>
+        <p class="small muted mt16 center" id="r-hint">${primeira ? 'Prévia da fatura selecionada. Quando o estorno for confirmado, o recibo recebe o carimbo de reembolsado.' : 'A prévia aparece quando houver uma fatura paga.'}</p>
       </section>
     </div>
 
@@ -136,7 +136,7 @@ export function renderReembolsoPage(
       <div class="table-wrap">
         <table class="t-stack">
           <thead><tr><th>Cliente</th><th>Fatura</th><th>Método</th><th>Motivo</th><th>Data</th><th class="num">Valor estornado</th></tr></thead>
-          <tbody id="hist-body">${histRows}</tbody>
+          <tbody id="hist-body">${histRows || '<tr id="hist-vazio"><td colspan="6" class="center muted" style="padding:28px">Nenhum reembolso emitido ainda.</td></tr>'}</tbody>
           <tfoot><tr><td colspan="5"><strong>Total reembolsado no mês</strong></td><td class="num" data-label="Total"><strong id="hist-total">${esc(formatBrlCentavos(totalHist))}</strong></td></tr></tfoot>
         </table>
       </div>
@@ -145,7 +145,7 @@ export function renderReembolsoPage(
   const extraModals = `
     <div class="modal-backdrop" id="modal-confirmar" role="dialog" aria-modal="true" aria-labelledby="mcr-t">
       <div class="modal">
-        <h3 id="mcr-t" style="color:var(--red)">Confirmar reembolso?</h3>
+        <h3 id="mcr-t" style="color:var(--falhou)">Confirmar reembolso?</h3>
         <p class="muted" id="mcr-resumo"></p>
         <div class="danger-box">
           <strong>O que acontece ao confirmar:</strong>
@@ -167,7 +167,7 @@ export function renderReembolsoPage(
     active: 'reembolso',
     nomeLoja: lojista.nomeLoja,
     ambiente: lojista.ambiente,
-    sidebarNote: 'Estornos são executados no provedor e registrados na fita.',
+    sidebarNote: 'Estornos são executados no provedor e registrados no extrato.',
     topbarTitle: 'Reembolsos',
     topbarSub: `${historico.length} reembolsos totalizando ${esc(formatBrlCentavos(totalHist))} · estorno parcial ou total com motivo registrado.`,
     content,

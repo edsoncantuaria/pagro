@@ -61,7 +61,7 @@ export function renderDashboardPage(data: DashboardViewData): string {
     if (st === 'aprovado') return '<span class="tag tag-ok">Aprovado</span>';
     if (st === 'pendente') return '<span class="tag tag-warn">Pendente</span>';
     if (st === 'parcial') return '<span class="tag tag-warn">Parcial</span>';
-    return '<span class="tag tag-bad">Reembolsado</span>';
+    return '<span class="tag tag-estorno">Reembolsado</span>';
   };
 
   const vendasRows = stats.vendasRecentes
@@ -80,12 +80,12 @@ export function renderDashboardPage(data: DashboardViewData): string {
     .join('');
 
   const content = `
-    <div class="grid grid-kpi">
-      <div class="card"><p class="kpi-label">Receita bruta · mês</p><p class="kpi-value" id="kpi-bruto">${esc(formatBrlCentavos(bruto))}</p>${delta}</div>
-      <div class="card"><p class="kpi-label">Líquido (após taxas)</p><p class="kpi-value" id="kpi-liquido">${esc(formatBrlCentavos(liquido))}</p><p class="kpi-delta muted mt8" id="kpi-taxas">taxas ${esc(formatBrlCentavos(taxas))} (${esc(formatPct(bruto > 0 ? (taxas / bruto) * 100 : 0))})</p></div>
-      <div class="card"><p class="kpi-label">Vendas · ticket médio</p><p class="kpi-value" id="kpi-vendas">${stats.vendasQtd} vendas</p><p class="kpi-delta muted mt8" id="kpi-ticket">ticket médio ${esc(formatBrlCentavos(ticketMedio))}</p></div>
-      <div class="card"><p class="kpi-label">MRR · assinantes</p><p class="kpi-value" id="kpi-mrr">${esc(formatBrlCentavos(stats.mrrCentavos))}</p><p class="kpi-delta muted mt8" id="kpi-assin">${stats.assinantes} ativos</p></div>
-    </div>
+    <section class="card kpi-strip" aria-label="Indicadores do mês">
+      <div class="kpi"><p class="kpi-label">Receita bruta · mês</p><p class="kpi-value" id="kpi-bruto">${esc(formatBrlCentavos(bruto))}</p>${delta}</div>
+      <div class="kpi"><p class="kpi-label">Líquido (após taxas)</p><p class="kpi-value" id="kpi-liquido">${esc(formatBrlCentavos(liquido))}</p><p class="kpi-delta muted mt8" id="kpi-taxas">taxas ${esc(formatBrlCentavos(taxas))} (${esc(formatPct(bruto > 0 ? (taxas / bruto) * 100 : 0))})</p></div>
+      <div class="kpi"><p class="kpi-label">Vendas no mês</p><p class="kpi-value" id="kpi-vendas">${stats.vendasQtd} vendas</p><p class="kpi-delta muted mt8" id="kpi-ticket">ticket médio ${esc(formatBrlCentavos(ticketMedio))}</p></div>
+      <div class="kpi"><p class="kpi-label">MRR · assinantes</p><p class="kpi-value" id="kpi-mrr">${esc(formatBrlCentavos(stats.mrrCentavos))}</p><p class="kpi-delta muted mt8" id="kpi-assin">${stats.assinantes} ativos</p></div>
+    </section>
 
     <div class="grid grid-main mt16">
       <section class="card">
@@ -114,7 +114,7 @@ export function renderDashboardPage(data: DashboardViewData): string {
     </div>
 
     <section class="card mt16">
-      <div class="card-head"><h3>Últimas vendas</h3><a href="/faturas" class="small" style="color:var(--mint);font-weight:700">Ver todas as faturas →</a></div>
+      <div class="card-head"><h3>Últimas vendas</h3><a href="/faturas" class="small" style="color:var(--pago);font-weight:700">Ver todas as faturas →</a></div>
       <p class="small muted mb8">Toque numa venda para abrir o recibo dela.</p>
       <div class="table-wrap">
         <table class="t-stack">

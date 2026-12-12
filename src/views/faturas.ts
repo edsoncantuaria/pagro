@@ -70,7 +70,7 @@ export function renderFaturasPage(
     paga: '<span class="tag tag-ok">Paga</span>',
     pendente: '<span class="tag tag-warn">Pendente</span>',
     vencida: '<span class="tag tag-bad">Vencida</span>',
-    reembolsada: '<span class="tag tag-bad">Reembolsada</span>',
+    reembolsada: '<span class="tag tag-estorno">Reembolsada</span>',
     parcial: '<span class="tag tag-warn">Parcial</span>',
   };
 
@@ -83,7 +83,7 @@ export function renderFaturasPage(
         `<td data-label="Método">${renderMetodoBadge(f.metodoLabel)}</td>` +
         `<td data-label="Status">${tagMap[f.status] ?? '<span class="tag">Aberta</span>'}</td>` +
         `<td class="num" data-label="Valor"><strong>${esc(formatBrlCentavos(f.valorCentavos))}</strong></td>` +
-        `<td class="right" style="white-space:nowrap"><span style="color:var(--mint);font-weight:800">Recibo ›</span></td>` +
+        `<td class="right" style="white-space:nowrap"><span style="color:var(--pago);font-weight:800">Recibo ›</span></td>` +
         `</tr>`,
     )
     .join('');
@@ -118,23 +118,22 @@ export function renderFaturasPage(
             <button type="button" class="chip" data-filtro="reembolsada">Reembolsadas</button>
           </div>
         </div>
-        <div class="table-wrap"><table class="t-stack">
+        <div class="table-wrap"><table class="t-stack t-compact">
           <thead><tr><th>Fatura</th><th>Cliente</th><th>Método</th><th>Status</th><th class="num">Valor</th><th></th></tr></thead>
-          <tbody id="faturas-body">${rows}</tbody>
+          <tbody id="faturas-body">${rows || '<tr><td colspan="6" class="center muted" style="padding:28px">Nenhuma fatura emitida ainda.</td></tr>'}</tbody>
         </table></div>
         <p class="small muted mt16" id="faturas-total">${lista.length} fatura(s) · total ${esc(formatBrlCentavos(total))}.</p>
       </section>
 
       <section>
         <div class="receipt" id="fechamento">
-          <h4>Fechamento da fita</h4>
+          <h4>Fechamento do mês</h4>
           <p class="r-center mt8">Faturas listadas ao lado</p>
           <div class="r-dash"></div>
           <div id="fech-linhas">${fechamentoLinhas}</div>
           <div class="r-total"><span>Total das faturas</span><span id="fech-total">${esc(formatBrlCentavos(total))}</span></div>
           <div class="r-dash"></div>
           <p class="r-center" id="fech-nota">Já recebido nas faturas pagas e parciais: ${esc(formatBrlCentavos(recebido))}.</p>
-          <p class="center mt16"><span class="stamp animate">Conferido</span></p>
         </div>
         <p class="small muted mt24 center">Toque numa fatura da lista para abrir o recibo dela em papel.</p>
       </section>

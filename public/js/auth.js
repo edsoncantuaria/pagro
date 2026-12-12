@@ -1,4 +1,4 @@
-/* FITA — formulários de login, cadastro, recuperação e redefinição */
+/* PAGRO — formulários de login, cadastro, recuperação e redefinição */
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };

@@ -8,11 +8,11 @@ export function emailRecuperacaoSenha(params: {
 }): Mensagem {
   return {
     para: params.para,
-    assunto: 'Redefinição de senha — Fita',
+    assunto: 'Redefinição de senha — Pagro',
     texto: [
       `Olá, ${params.nomeLoja}.`,
       '',
-      'Recebemos um pedido para redefinir a senha da sua conta na Fita.',
+      'Recebemos um pedido para redefinir a senha da sua conta na Pagro.',
       `Use o link abaixo (válido por ${params.validadeMinutos} minutos e de uso único):`,
       '',
       params.link,

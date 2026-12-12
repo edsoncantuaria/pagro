@@ -10,8 +10,8 @@ export interface ConfiguracoesViewData {
 function linhaIntegracao(nome: string, s: StatusIntegracao, variaveis: string): string {
   const tag = s.configurado
     ? `<span class="tag ${s.modo === 'producao' ? 'tag-ok' : 'tag-warn'}">${s.modo === 'producao' ? 'Produção' : s.modo === 'teste' ? 'Chaves de teste' : 'Configurado'}</span>`
-    : '<span class="tag tag-bad">Não configurado</span>';
-  return `<div class="kv"><span>${esc(nome)}<br><span class="mono small muted">${esc(variaveis)}</span></span><b>${tag}</b></div>`;
+    : '<span class="tag tag-warn tag-estado">Não configurado</span>';
+  return `<div class="kv kv-int"><span>${esc(nome)}<br><span class="mono small muted">${esc(variaveis)}</span></span><b>${tag}</b></div>`;
 }
 
 export function renderConfiguracoesPage(
@@ -28,7 +28,7 @@ export function renderConfiguracoesPage(
     <section class="card">
       <div class="card-head">
         <h3>Integrações</h3>
-        <span class="tag tag-${lojista.ambiente.tom}">${esc(lojista.ambiente.rotulo)}</span>
+        <span class="tag tag-estado tag-${lojista.ambiente.tom}">${esc(lojista.ambiente.rotulo)}</span>
       </div>
       <p class="small muted mb16">As credenciais ficam só em variáveis secretas do servidor (Cloudflare Workers Secrets) e nunca aparecem no navegador. O cartão é cobrado por <strong style="color:var(--text)">${esc(dados.provedorCartao)}</strong> (variável <span class="mono">CARD_PROVIDER</span>).</p>
       ${linhaIntegracao('Stripe — cartão e assinaturas', integracoes.stripe, 'STRIPE_SECRET_KEY · STRIPE_WEBHOOK_SECRET')}
@@ -39,7 +39,7 @@ export function renderConfiguracoesPage(
     <section class="card mt16">
       <div class="card-head">
         <h3>Webhooks</h3>
-        <a href="/webhooks" class="small" style="color:var(--mint)">Ver eventos →</a>
+        <a href="/webhooks" class="small" style="color:var(--pago)">Ver eventos →</a>
       </div>
       <p class="small muted mb16">Cadastre estas URLs no painel de cada provedor. As assinaturas são verificadas com os segredos acima; eventos sem assinatura válida são recusados.</p>
       <div class="field">
@@ -63,7 +63,7 @@ export function renderConfiguracoesPage(
     <section class="card mt16">
       <div class="card-head">
         <h3>Taxas configuradas</h3>
-        <span class="info"><button type="button" aria-label="Sobre as taxas">i</button><span class="pop">Estas taxas são usadas pela Fita para separar o bruto do líquido no painel de receitas e nos recibos, persistidas no banco D1.</span></span>
+        <span class="info"><button type="button" aria-label="Sobre as taxas">i</button><span class="pop">Estas taxas são usadas pela Pagro para separar o bruto do líquido no painel de receitas e nos recibos, persistidas no banco D1.</span></span>
       </div>
       <form id="form-config">
         <div class="input-row">
@@ -97,7 +97,7 @@ export function renderConfiguracoesPage(
             <p class="hint">Desconto exibido para o cliente ao pagar no Pix (padrão: 5%).</p>
           </div>
           <div class="field" style="display:flex;align-items:flex-end">
-            <p class="small muted" style="padding-bottom:12px">Resumo atual: cartão <b style="color:var(--text)" id="res-cartao">${fmt2(t.cartaoPct)}% + R$ ${fmt2(t.cartaoFixaCentavos / 100)}</b> · Pix <b style="color:var(--text)" id="res-pix">${fmt2(t.pixPct)}%</b> · boleto <b style="color:var(--text)" id="res-bol">${fmt2(t.boletoPct)}%</b> · desconto Pix <b style="color:var(--mint)" id="res-desc">${t.descontoPixPct}%</b>.</p>
+            <p class="small muted" style="padding-bottom:12px">Resumo atual: cartão <b style="color:var(--text)" id="res-cartao">${fmt2(t.cartaoPct)}% + R$ ${fmt2(t.cartaoFixaCentavos / 100)}</b> · Pix <b style="color:var(--text)" id="res-pix">${fmt2(t.pixPct)}%</b> · boleto <b style="color:var(--text)" id="res-bol">${fmt2(t.boletoPct)}%</b> · desconto Pix <b style="color:var(--pago)" id="res-desc">${t.descontoPixPct}%</b>.</p>
           </div>
         </div>
         <div class="hr-perf"></div>

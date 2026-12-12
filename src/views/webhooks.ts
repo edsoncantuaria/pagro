@@ -77,7 +77,7 @@ export function renderWebhooksPage(
           <div class="table-wrap">
             <table class="t-stack t-compact">
               <thead><tr><th>Evento</th><th>Origem</th><th>Status</th><th class="num" title="Tentativas">Tent.</th><th>Quando</th><th></th></tr></thead>
-              <tbody id="wh-body">${rows}</tbody>
+              <tbody id="wh-body">${rows || '<tr><td colspan="6" class="center muted" style="padding:28px">Nenhum evento recebido ainda.</td></tr>'}</tbody>
             </table>
           </div>
           <p class="small muted mt16">Clique numa linha para inspecionar o payload JSON.</p>
@@ -110,7 +110,7 @@ export function renderWebhooksPage(
 
           <p class="small muted">O segredo de assinatura fica em <span class="mono">STRIPE_WEBHOOK_SECRET</span> e <span class="mono">MP_WEBHOOK_SECRET</span>; nunca é exibido aqui.</p>
           <div class="hr-perf"></div>
-          <div class="kv"><span>Verificação</span><b style="color:var(--mint)">HMAC-SHA256</b></div>
+          <div class="kv"><span>Verificação</span><b style="color:var(--pago)">HMAC-SHA256</b></div>
           <a href="/configuracoes" class="btn btn-ghost btn-block mt16">Gerenciar chaves e URLs <span class="arrow">→</span></a>
         </div>
       </aside>

@@ -1,4 +1,4 @@
-/* FITA — interações compartilhadas: reveal, popovers, toasts, modal e gaveta de recibo */
+/* PAGRO — interações compartilhadas: reveal, popovers, toasts, modal e gaveta de recibo */
 (function () {
   'use strict';
   var $ = function (s, c) { return (c || document).querySelector(s); };
@@ -37,8 +37,17 @@
     }
   });
 
+  // barra inferior no mobile: traz o item atual para dentro da área visível
+  var ativo = $('.sidebar .nav-item.active');
+  if (ativo) {
+    var barra = ativo.parentNode;
+    if (barra.scrollWidth > barra.clientWidth) {
+      barra.scrollLeft = ativo.offsetLeft - (barra.clientWidth - ativo.offsetWidth) / 2;
+    }
+  }
+
   var toastTimer = null;
-  window.fitaToast = function (msg, ok) {
+  window.pagroToast = function (msg, ok) {
     var t = $('#toast');
     if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
     t.textContent = msg;
@@ -66,17 +75,17 @@
   });
   $$('[data-close-modal]').forEach(function (b) { b.addEventListener('click', window.closeModal); });
 
-  window.fitaBRL = function (centavos) {
+  window.pagroBRL = function (centavos) {
     var neg = centavos < 0;
     var txt = (Math.abs(centavos) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     return neg ? '− ' + txt : txt;
   };
 
-  window.fitaCopy = function (texto, msg) {
+  window.pagroCopy = function (texto, msg) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(texto).catch(function () {});
     }
-    window.fitaToast(msg || 'Copiado.', true);
+    window.pagroToast(msg || 'Copiado.', true);
   };
 
   var btnSair = $('#btn-sair');
@@ -88,7 +97,12 @@
     });
   }
 
-  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  // todo dado vindo da API ou do usuário passa por aqui antes de entrar em innerHTML (texto ou atributo)
+  var ENTIDADES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ENTIDADES[c]; });
+  }
+  window.pagroEsc = esc;
   function ensureDrawer() {
     var d = $('#drawer-recibo');
     if (d) return d;
@@ -111,10 +125,10 @@
     var acao = aberta
       ? ' <a href="/checkout?parcela=' + encodeURIComponent(p.id) + '" class="btn btn-dark btn-sm">Pagar</a>'
       : '';
-    return '<div class="r-line"><span>Parcela ' + p.numero + '/' + p.total + ' · ' + esc(p.vencimento) + ' · ' + esc(p.status) + '</span><span>' + window.fitaBRL(p.valorCentavos) + acao + '</span></div>';
+    return '<div class="r-line"><span>Parcela ' + esc(p.numero) + '/' + esc(p.total) + ' · ' + esc(p.vencimento) + ' · ' + esc(p.status) + '</span><span>' + window.pagroBRL(p.valorCentavos) + acao + '</span></div>';
   }
 
-  window.fitaRecibo = function (reg) {
+  window.pagroRecibo = function (reg) {
     var d = ensureDrawer();
     var st = String(reg.status).toLowerCase();
     var paga = st === 'paga' || st === 'aprovado';
@@ -127,22 +141,22 @@
     var reemb = reg.reembolsadoCentavos || 0;
     var linhas = [['Cliente', reg.cliente], ['Item', reg.item], ['Método', reg.metodo.replace(/ · \d+×/, '')], ['Data', reg.quando]];
     var rot = 'Você recebe', val = pago - taxa - reemb;
-    var extra = [['Valor cobrado', window.fitaBRL(reg.valorCentavos)]];
-    if (parcial) extra.push(['Pago até agora', window.fitaBRL(pago)]);
-    if (taxa) extra.push(['Taxas do provedor', '− ' + window.fitaBRL(taxa)]);
-    if (reemb) extra.push(['Estornado', '− ' + window.fitaBRL(reemb)]);
+    var extra = [['Valor cobrado', window.pagroBRL(reg.valorCentavos)]];
+    if (parcial) extra.push(['Pago até agora', window.pagroBRL(pago)]);
+    if (taxa) extra.push(['Taxas do provedor', '− ' + window.pagroBRL(taxa)]);
+    if (reemb) extra.push(['Estornado', '− ' + window.pagroBRL(reemb)]);
     if (pend) { rot = 'A receber ao compensar'; val = reg.valorCentavos; }
     if (venc) { rot = 'Em aberto'; val = reg.valorCentavos - pago; }
     if (estor) { rot = 'Saldo da venda'; val = 0; }
     var carimbo = paga ? 'Paga' : parcial ? 'Parcial' : pend ? 'Pendente' : venc ? 'Vencida' : 'Reembolsada';
-    var cls = paga ? '' : (parcial || pend) ? ' amber' : ' red';
+    var cls = paga ? '' : (parcial || pend) ? ' amber' : estor ? ' estorno' : ' red';
     var n = 0;
     function ln(k, v) { return '<div class="r-line print-line" style="animation-delay:' + (n++ * 60) + 'ms"><span>' + esc(k) + '</span><span>' + esc(v) + '</span></div>'; }
     var html = '<h4>' + esc(reg.nomeLoja) + ' — ' + esc(reg.tipoRef || 'Recibo') + '</h4><div class="r-dash"></div>';
     linhas.forEach(function (l) { html += ln(l[0], l[1]); });
     html += '<div class="r-dash"></div>';
     extra.forEach(function (l) { html += ln(l[0], l[1]); });
-    html += '<div class="r-total print-line" style="animation-delay:' + (n * 60) + 'ms"><span>' + rot + '</span><span>' + window.fitaBRL(val) + '</span></div>';
+    html += '<div class="r-total print-line" style="animation-delay:' + (n * 60) + 'ms"><span>' + rot + '</span><span>' + window.pagroBRL(val) + '</span></div>';
     if (reg.parcelas && reg.parcelas.length > 1) {
       html += '<div class="r-dash"></div>' + reg.parcelas.map(linhaParcela).join('');
     }

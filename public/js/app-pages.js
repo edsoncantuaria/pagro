@@ -1,10 +1,11 @@
-/* FITA — interações de dashboard, faturas, planos, reembolso, conciliação, webhooks e configurações */
+/* PAGRO — interações de dashboard, faturas, planos, reembolso, conciliação, webhooks e configurações */
 (function () {
   'use strict';
-  var boot = document.getElementById('fita-data');
+  var boot = document.getElementById('pagro-data');
   if (!boot) return;
   var D = JSON.parse(boot.textContent || '{}');
   var $ = function (s, c) { return (c || document).querySelector(s); };
+  var esc = window.pagroEsc;
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
 
   function postJson(url, body) {
@@ -15,12 +16,18 @@
     }).then(function (r) { return r.json(); });
   }
 
+  function hojeCurto() {
+    var d = new Date();
+    var mes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][d.getMonth()];
+    return String(d.getDate()).padStart(2, '0') + '/' + mes;
+  }
+
   if (D.page === 'dashboard') {
     $$('#vendas-body tr[data-venda-id]').forEach(function (tr) {
       function abrir() {
         var v = (D.vendas || []).find(function (x) { return x.id === tr.dataset.vendaId; });
         if (!v) return;
-        window.fitaRecibo({
+        window.pagroRecibo({
           ref: v.id, tipoRef: 'Venda', nomeLoja: D.nomeLoja, cliente: v.clienteNome,
           item: v.itemNome, metodo: v.metodoLabel, valorCentavos: v.valorCentavos,
           pagoCentavos: v.pagoCentavos, taxaCentavos: v.taxaCentavos,
@@ -38,7 +45,7 @@
       function abrir() {
         var f = (D.faturas || []).find(function (x) { return x.numero === tr.dataset.fatura; });
         if (!f) return;
-        window.fitaRecibo({
+        window.pagroRecibo({
           ref: f.numero, faturaNumero: f.numero, tipoRef: 'Fatura', nomeLoja: D.nomeLoja,
           cliente: f.clienteNome, item: f.itemNome, metodo: f.metodoLabel,
           valorCentavos: f.valorCentavos, pagoCentavos: f.valorPagoCentavos,
@@ -63,7 +70,7 @@
             if (f) soma += f.valorCentavos;
           }
         });
-        $('#faturas-total').textContent = vis + ' fatura(s) · total ' + window.fitaBRL(soma) + '.';
+        $('#faturas-total').textContent = vis + ' fatura(s) · total ' + window.pagroBRL(soma) + '.';
       });
     });
   }
@@ -87,8 +94,8 @@
         }).then(function (r) {
           cfAssinar.disabled = false;
           if (r.ok && r.redirectUrl) { window.location.href = r.redirectUrl; return; }
-          window.fitaToast(r.erro || 'Não foi possível iniciar a assinatura.');
-        }).catch(function () { cfAssinar.disabled = false; window.fitaToast('Erro de comunicação com o servidor.'); });
+          window.pagroToast(r.erro || 'Não foi possível iniciar a assinatura.');
+        }).catch(function () { cfAssinar.disabled = false; window.pagroToast('Erro de comunicação com o servidor.'); });
       });
     }
     $$('[data-sub-id]').forEach(function (b) {
@@ -96,7 +103,7 @@
         b.disabled = true;
         postJson('/api/assinaturas/' + encodeURIComponent(b.dataset.subId) + '/acao', { acao: b.dataset.acao })
           .then(function (r) {
-            window.fitaToast(r.mensagem || r.erro || 'Atualizado.', r.ok);
+            window.pagroToast(r.mensagem || r.erro || 'Atualizado.', r.ok);
             if (r.ok) window.location.reload(); else b.disabled = false;
           });
       });
@@ -111,7 +118,7 @@
           precoCentavos: Math.round(parseFloat(String($('#pr-preco').value).replace(',', '.')) * 100),
           ciclo: $('#pr-ciclo').value,
         }).then(function (r) {
-          window.fitaToast(r.mensagem || r.erro || 'Não foi possível salvar.', r.ok);
+          window.pagroToast(r.mensagem || r.erro || 'Não foi possível salvar.', r.ok);
           if (r.ok) window.location.reload();
         });
       });
@@ -126,9 +133,9 @@
       var f = fatAtual(); if (!f) return;
       var disp = f.valorCentavos - (f.valorReembolsadoCentavos || 0);
       $('#f-valor').classList.remove('invalid');
-      $('#fatura-detalhe').textContent = f.itemNome + ' · paga em ' + f.dataLabel + ' via ' + f.metodoLabel + ' · limite ' + window.fitaBRL(disp);
-      if (tipo === 'total') { inpVal.value = (disp / 100).toFixed(2); inpVal.readOnly = true; $('#valor-hint').textContent = 'Reembolso total (' + window.fitaBRL(disp) + ').'; }
-      else { inpVal.readOnly = false; inpVal.max = (disp / 100).toFixed(2); if (!inpVal.value || Number(inpVal.value) * 100 >= disp) inpVal.value = (Math.round(disp / 2) / 100).toFixed(2); $('#valor-hint').textContent = 'Máximo permitido: ' + window.fitaBRL(disp) + '.'; }
+      $('#fatura-detalhe').textContent = f.itemNome + ' · paga em ' + f.dataLabel + ' via ' + f.metodoLabel + ' · limite ' + window.pagroBRL(disp);
+      if (tipo === 'total') { inpVal.value = (disp / 100).toFixed(2); inpVal.readOnly = true; $('#valor-hint').textContent = 'Reembolso total (' + window.pagroBRL(disp) + ').'; }
+      else { inpVal.readOnly = false; inpVal.max = (disp / 100).toFixed(2); if (!inpVal.value || Number(inpVal.value) * 100 >= disp) inpVal.value = (Math.round(disp / 2) / 100).toFixed(2); $('#valor-hint').textContent = 'Máximo permitido: ' + window.pagroBRL(disp) + '.'; }
     }
     $$('[data-tipo]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -154,7 +161,7 @@
       if (!ok) return;
       pendente = { fatura: f, valorCentavos: centavos, tipo: tipo, motivo: selMot.value, motivoOutro: txtOutro.value.trim() };
       var motTxt = selMot.value === 'Outro' ? 'Outro: ' + txtOutro.value.trim() : selMot.value;
-      $('#mcr-resumo').innerHTML = 'Você vai estornar <strong style="color:var(--text)">' + window.fitaBRL(centavos) + '</strong> da fatura <span class="mono">' + f.numero + '</span> (' + f.clienteNome + '). Motivo: <strong style="color:var(--text)">' + motTxt + '</strong>.';
+      $('#mcr-resumo').innerHTML = 'Você vai estornar <strong style="color:var(--text)">' + window.pagroBRL(centavos) + '</strong> da fatura <span class="mono">' + esc(f.numero) + '</span> (' + esc(f.clienteNome) + '). Motivo: <strong style="color:var(--text)">' + esc(motTxt) + '</strong>.';
       window.openModal('modal-confirmar');
     });
     $('#btn-confirmar-reemb').addEventListener('click', function () {
@@ -165,19 +172,20 @@
         faturaNumero: req.fatura.numero, tipo: req.tipo, valorCentavos: req.valorCentavos,
         motivo: req.motivo, motivoOutro: req.motivoOutro,
       }).then(function (r) {
-        if (!r.ok) { window.fitaToast(r.erro || 'Erro ao emitir reembolso.'); return; }
+        if (!r.ok) { window.pagroToast(r.erro || 'Erro ao emitir reembolso.'); return; }
         $('#r-titulo').textContent = D.nomeLoja + ' — Estorno';
         $('#r-total-lbl').textContent = 'Valor estornado';
-        $('#r-total-val').textContent = '− ' + window.fitaBRL(r.valorCentavos);
-        var st = $('#r-stamp'); st.textContent = 'Reembolsado'; st.className = 'stamp red animate';
+        $('#r-total-val').textContent = '− ' + window.pagroBRL(r.valorCentavos);
+        var st = $('#r-stamp'); st.textContent = 'Reembolsado'; st.className = 'stamp estorno animate';
         var tr = document.createElement('tr');
-        tr.innerHTML = '<td data-label="Cliente"><strong>' + r.clienteNome + '</strong></td><td class="mono small" data-label="Fatura">' + r.faturaNumero + '</td><td data-label="Método">' + r.metodoLabel + '</td><td data-label="Motivo">' + r.motivoFinal + '</td><td class="muted" data-label="Data">09/dez</td><td class="num" data-label="Valor estornado"><strong style="color:var(--red)">− ' + window.fitaBRL(r.valorCentavos) + '</strong></td>';
+        tr.innerHTML = '<td data-label="Cliente"><strong>' + esc(r.clienteNome) + '</strong></td><td class="mono small" data-label="Fatura">' + esc(r.faturaNumero) + '</td><td data-label="Método">' + esc(r.metodoLabel) + '</td><td data-label="Motivo">' + esc(r.motivoFinal) + '</td><td class="muted" data-label="Data">' + hojeCurto() + '</td><td class="num" data-label="Valor estornado"><strong style="color:var(--falhou)">− ' + window.pagroBRL(r.valorCentavos) + '</strong></td>';
+        var vazio = $('#hist-vazio'); if (vazio) vazio.remove();
         $('#hist-body').prepend(tr);
         hist.unshift({ valorCentavos: r.valorCentavos });
         var tot = hist.reduce(function (a, x) { return a + x.valorCentavos; }, 0);
-        $('#hist-total').textContent = window.fitaBRL(tot);
-        $('#hist-resumo').textContent = hist.length + ' reembolsos · ' + window.fitaBRL(tot);
-        window.fitaToast('Reembolso de ' + window.fitaBRL(r.valorCentavos) + ' emitido.', true);
+        $('#hist-total').textContent = window.pagroBRL(tot);
+        $('#hist-resumo').textContent = hist.length + ' reembolsos · ' + window.pagroBRL(tot);
+        window.pagroToast('Reembolso de ' + window.pagroBRL(r.valorCentavos) + ' emitido.', true);
       });
     });
     syncVal();
@@ -190,9 +198,9 @@
       btnSync.addEventListener('click', function () {
         btnSync.disabled = true;
         postJson('/api/conciliacao/sincronizar', {}).then(function (r) {
-          window.fitaToast(r.mensagem || r.erro || 'Não foi possível sincronizar.', r.ok);
+          window.pagroToast(r.mensagem || r.erro || 'Não foi possível sincronizar.', r.ok);
           if (r.ok) window.location.reload(); else btnSync.disabled = false;
-        }).catch(function () { btnSync.disabled = false; window.fitaToast('Erro de comunicação com o servidor.'); });
+        }).catch(function () { btnSync.disabled = false; window.pagroToast('Erro de comunicação com o servidor.'); });
       });
     }
     $$('[data-filtro]').forEach(function (b) {
@@ -209,7 +217,7 @@
       b.addEventListener('click', function () {
         alvoId = b.dataset.resolverId;
         var item = (D.linhas || []).find(function (x) { return x.id === alvoId; });
-        if (item) $('#mr-texto').innerHTML = 'A linha <strong style="color:var(--text)">' + item.fonte + '</strong> tem diferença de <strong style="color:var(--amber)">' + window.fitaBRL(item.divergenciaCentavos) + '</strong>. Confirmar resolução?';
+        if (item) $('#mr-texto').innerHTML = 'A linha <strong style="color:var(--text)">' + esc(item.fonte) + '</strong> tem diferença de <strong style="color:var(--pend)">' + window.pagroBRL(item.divergenciaCentavos) + '</strong>. Confirmar resolução?';
         window.openModal('modal-resolver');
       });
     });
@@ -218,8 +226,8 @@
       var id = alvoId; alvoId = null; window.closeModal();
       postJson('/api/conciliacao/' + encodeURIComponent(id) + '/resolver', { motivo: $('#mr-motivo').value })
         .then(function (r) {
-          if (!r.ok) { window.fitaToast(r.erro || 'Erro ao resolver.'); return; }
-          window.fitaToast(r.mensagem, true);
+          if (!r.ok) { window.pagroToast(r.erro || 'Erro ao resolver.'); return; }
+          window.pagroToast(r.mensagem, true);
           window.location.reload();
         });
     });
@@ -251,16 +259,16 @@
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         postJson('/api/webhooks/' + encodeURIComponent(b.dataset.reenviar) + '/reenviar', {}).then(function (r) {
-          window.fitaToast(r.mensagem || 'Reenviado.', r.ok);
+          window.pagroToast(r.mensagem || 'Reenviado.', r.ok);
           if (r.ok) window.location.reload();
         });
       });
     });
-    if ($('#btn-copiar-url')) $('#btn-copiar-url').addEventListener('click', function () { window.fitaCopy($('#wh-url').value, 'URL copiada.'); });
+    if ($('#btn-copiar-url')) $('#btn-copiar-url').addEventListener('click', function () { window.pagroCopy($('#wh-url').value, 'URL copiada.'); });
   }
 
   if (D.page === 'configuracoes') {
-    $$('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { window.fitaCopy(b.dataset.copy, b.dataset.msg); }); });
+    $$('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { window.pagroCopy(b.dataset.copy, b.dataset.msg); }); });
     $('#form-config').addEventListener('submit', function (e) {
       e.preventDefault();
       postJson('/api/configuracoes/taxas', {
@@ -269,7 +277,7 @@
         pixPct: parseFloat($('#tx-pix').value),
         boletoPct: parseFloat($('#tx-boleto').value),
         descontoPixPct: parseFloat($('#tx-desc-pix').value),
-      }).then(function (r) { window.fitaToast(r.mensagem || 'Salvo.', r.ok); });
+      }).then(function (r) { window.pagroToast(r.mensagem || 'Salvo.', r.ok); });
     });
   }
 })();

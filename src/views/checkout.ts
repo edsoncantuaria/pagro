@@ -85,7 +85,7 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
           </div>
 
           <div class="pay-panel active" id="panel-cartao" role="tabpanel">
-            <p class="muted mb16">Você digita o cartão no ambiente seguro do provedor; a Fita nunca recebe nem guarda os dados do cartão.</p>
+            <p class="muted mb16">Você digita o cartão no ambiente seguro do provedor; a Pagro nunca recebe nem guarda os dados do cartão.</p>
             <div class="field"${porParcela ? ' hidden' : ''}>
               <label for="parcelas">Como pagar no cartão</label>
               <select id="parcelas">${porParcela ? '<option value="1">À vista</option>' : opcoesParcelas(preco)}</select>
@@ -94,7 +94,7 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
           </div>
 
           <div class="pay-panel" id="panel-pix" role="tabpanel">
-            <p class="muted mb16">${porParcela ? 'Pix da parcela' : `Pix com <strong style="color:var(--text)">${descPix}% de desconto</strong>`}: você paga <strong style="color:var(--mint)" id="pix-valor">${esc(formatBrlCentavos(pixTotal))}</strong> e eu recebo na hora, sem taxa de parcelamento.</p>
+            <p class="muted mb16">${porParcela ? 'Pix da parcela' : `Pix com <strong style="color:var(--text)">${descPix}% de desconto</strong>`}: você paga <strong style="color:var(--pago)" id="pix-valor">${esc(formatBrlCentavos(pixTotal))}</strong> e eu recebo na hora, sem taxa de parcelamento.</p>
             <div id="pix-live" hidden>
               <div class="qr" id="qr-box" aria-label="QR Code Pix"></div>
               <div class="field mt16">
@@ -125,12 +125,12 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
                   <button type="button" class="btn btn-dark btn-sm" id="copiar-boleto">Copiar</button>
                 </div>
               </div>
-              <p class="small muted"><a href="#" id="boleto-link" target="_blank" rel="noopener" style="color:var(--mint);font-weight:700">Abrir o boleto para imprimir →</a> · vencimento <span id="boleto-venc"></span></p>
+              <p class="small muted"><a href="#" id="boleto-link" target="_blank" rel="noopener" style="color:var(--pago);font-weight:700">Abrir o boleto para imprimir →</a> · vencimento <span id="boleto-venc"></span></p>
             </div>
           </div>
 
           <div class="hr-perf"></div>
-          <div id="pay-ok" hidden><span class="tag tag-ok">Pagamento aprovado</span><p class="small muted mt8">Cobrança confirmada pelo provedor. O recibo foi impresso na fita ao lado.</p></div>
+          <div id="pay-ok" hidden><span class="tag tag-ok">Pagamento aprovado</span><p class="small muted mt8">Cobrança confirmada pelo provedor. O recibo foi impresso ao lado.</p></div>
           <button type="button" class="btn btn-primary btn-block" id="btn-pagar">Pagar ${esc(formatBrlCentavos(preco))} <span class="arrow">→</span></button>
           <p class="center small muted mt8">Cartão processado pela Stripe ou Mercado Pago · Pix e boleto pelo Mercado Pago.</p>
           <div id="pay-error" class="guard-banner" style="margin:16px 0 0" role="alert">
@@ -142,7 +142,7 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
 
       <section>
         <div class="receipt" id="receipt" data-state="previa">
-          <h4 id="rc-titulo">${esc(lojista.nomeLoja)} — Prévia da fita</h4>
+          <h4 id="rc-titulo">${esc(lojista.nomeLoja)} — Prévia do recibo</h4>
           <p class="r-center mt8" id="rc-pedido">${esc(pedido)} · ainda não impresso</p>
           <div class="r-dash"></div>
           <div class="r-item">
@@ -158,7 +158,7 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
           <p class="r-center mt8" id="resumo-parcela">À vista no cartão · sem juros.</p>
           <p class="r-center small" id="dica-pix"${porParcela ? ' hidden' : ''}>No Pix sai por ${esc(formatBrlCentavos(pixTotal))}</p>
           <div class="r-dash"></div>
-          <p class="r-center" id="receipt-meta">Papel em branco: a fita imprime quando o pagamento for aprovado.</p>
+          <p class="r-center" id="receipt-meta">Papel em branco: o recibo imprime quando o pagamento for aprovado.</p>
           <p class="center mt16"><span class="stamp ghost" id="receipt-stamp">Aguardando</span></p>
           <p class="r-center prn" id="rc-prn">aguardando impressão</p>
           <div class="r-actions" id="rc-actions" hidden>
@@ -166,7 +166,7 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
             <a href="/faturas" class="btn btn-ghost btn-sm">Ver na fatura →</a>
           </div>
         </div>
-        <p class="small muted mt24 center" id="receipt-hint">Esta é a prévia: o recibo definitivo sai impresso linha a linha, como na fita.</p>
+        <p class="small muted mt24 center" id="receipt-hint">Esta é a prévia: o recibo definitivo sai impresso linha a linha, como numa bobina.</p>
       </section>
     </div>`;
 

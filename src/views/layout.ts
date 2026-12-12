@@ -1,5 +1,5 @@
 export const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314663D'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='15' font-weight='bold' text-anchor='middle' fill='%23FFFFFF'%3EF%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23B7791F'/%3E%3Cpath d='M7 4H25V25L22 28L19 25L16 28L13 25L10 28L7 25Z' fill='%23FBF3DF'/%3E%3Ctext x='16' y='20' font-family='Arial,Helvetica,sans-serif' font-weight='900' font-size='15' text-anchor='middle' fill='%23241A08'%3EP%3C/text%3E%3C/svg%3E";
 
 export function esc(value: unknown): string {
   return String(value ?? '')
@@ -68,7 +68,7 @@ export function renderAppShell(opts: AppShellOptions): string {
   const scriptTags = (opts.scripts ?? []).map((s) => `<script src="${s}"></script>`).join('\n');
 
   const bootstrap = opts.bootstrapJson
-    ? `<script id="fita-data" type="application/json">${opts.bootstrapJson.replace(/</g, '\\u003c')}</script>`
+    ? `<script id="pagro-data" type="application/json">${opts.bootstrapJson.replace(/</g, '\\u003c')}</script>`
     : '';
 
   return `<!DOCTYPE html>
@@ -76,14 +76,15 @@ export function renderAppShell(opts: AppShellOptions): string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${esc(opts.title)} — Fita</title>
+<title>${esc(opts.title)} — Pagro</title>
+<meta name="theme-color" content="#B7791F">
 <link rel="icon" href="${FAVICON}">
-<link rel="stylesheet" href="/css/fita.css">
+<link rel="stylesheet" href="/css/pagro.css">
 </head>
 <body>
 <div class="shell">
   <aside class="sidebar">
-    <a href="/" class="brand"><span class="brand-mark">F</span><span><span class="brand-name">FITA</span><br><span class="brand-sub">${esc(opts.nomeLoja)}</span></span></a>
+    <a href="/" class="brand"><span class="brand-mark">P</span><span><span class="brand-name">PAGRO</span><br><span class="brand-sub">${esc(opts.nomeLoja)}</span></span></a>
     <p class="nav-sec">Vendas</p>
     ${renderNav(NAV_VENDAS)}
     <p class="nav-sec">Fechamento</p>
@@ -113,7 +114,7 @@ export function renderAppShell(opts: AppShellOptions): string {
 ${opts.extraModals ?? ''}
 
 ${bootstrap}
-<script src="/js/fita.js"></script>
+<script src="/js/pagro.js"></script>
 ${scriptTags}
 </body>
 </html>`;

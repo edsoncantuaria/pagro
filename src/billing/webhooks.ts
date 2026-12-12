@@ -147,7 +147,7 @@ export async function processarWebhookIdempotente(
   } catch (err) {
     statusHttp = 500;
     console.error(
-      `[fita] webhook ${idempotencyKey} falhou: ${err instanceof Error ? err.message : String(err)}`,
+      `[pagro] webhook ${idempotencyKey} falhou: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
   await db

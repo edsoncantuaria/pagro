@@ -1,6 +1,6 @@
 /** Variáveis de ambiente ausentes ou inválidas: o operador precisa agir. */
 export class ConfigError extends Error {
-  readonly code = 'FITA-CONFIG';
+  readonly code = 'PAGRO-CONFIG';
   constructor(
     message: string,
     readonly faltando: string[],
@@ -12,7 +12,7 @@ export class ConfigError extends Error {
 
 /** Falha ao falar com Stripe, Mercado Pago ou SMTP. */
 export class ProviderError extends Error {
-  readonly code = 'FITA-PROVIDER';
+  readonly code = 'PAGRO-PROVIDER';
   constructor(
     message: string,
     readonly provedor: string,

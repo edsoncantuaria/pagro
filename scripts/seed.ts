@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   const tmpSql = join(process.cwd(), '.seed-local.sql');
   writeFileSync(tmpSql, `${statements.join('\n')}\n`, 'utf-8');
   try {
-    execFileSync('npx', ['wrangler', 'd1', 'execute', 'fita-db', '--local', '--file', tmpSql], {
+    execFileSync('npx', ['wrangler', 'd1', 'execute', 'pagro-db', '--local', '--file', tmpSql], {
       stdio: 'inherit',
     });
   } finally {

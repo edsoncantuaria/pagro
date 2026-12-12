@@ -155,7 +155,7 @@ export class MercadoPagoGateway {
         date_of_expiration: input.expiraEm.toISOString().replace('Z', '+00:00'),
         payer: corpoPagador,
       },
-      `fita-${input.referencia}-${input.metodo}`,
+      `pagro-${input.referencia}-${input.metodo}`,
     );
     return mapear(bruto);
   }

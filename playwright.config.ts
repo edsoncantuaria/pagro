@@ -13,7 +13,7 @@ const vars = Object.entries({
   SMTP_PORT: String(E2E.smtpPorta),
   SMTP_USER: 'e2e',
   SMTP_PASS: 'e2e-descartavel',
-  SMTP_FROM: 'Fita <no-reply@fita.test>',
+  SMTP_FROM: 'Pagro <no-reply@pagro.test>',
 })
   .map(([k, v]) => `--var "${k}:${v}"`)
   .join(' ');

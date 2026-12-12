@@ -103,7 +103,7 @@ function base64Linhas(texto: string): string {
 }
 
 export function montarMensagem(config: SmtpConfig, msg: Mensagem, agora = new Date()): string {
-  const dominio = enderecoPuro(config.from).split('@')[1] ?? 'fita.local';
+  const dominio = enderecoPuro(config.from).split('@')[1] ?? 'pagro.local';
   return [
     `From: ${config.from}`,
     `To: ${msg.para}`,
@@ -126,12 +126,12 @@ async function dialogo(
   tls: boolean,
 ): Promise<void> {
   await sessao.esperar([220]);
-  let capacidades = (await sessao.comando('EHLO fita', [250])).linhas.join(' ').toUpperCase();
+  let capacidades = (await sessao.comando('EHLO pagro', [250])).linhas.join(' ').toUpperCase();
   let seguro = tls;
   if (!seguro && capacidades.includes('STARTTLS')) {
     await sessao.comando('STARTTLS', [220]);
     sessao.trocar(socket.startTls());
-    capacidades = (await sessao.comando('EHLO fita', [250])).linhas.join(' ').toUpperCase();
+    capacidades = (await sessao.comando('EHLO pagro', [250])).linhas.join(' ').toUpperCase();
     seguro = true;
   }
   if (!seguro && !LOOPBACK.has(config.host)) {

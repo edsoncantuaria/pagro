@@ -38,7 +38,7 @@ export function renderPlanosPage(
         ? `<button type="button" class="btn btn-primary btn-block" data-plano="${esc(p.id)}">Assinar ${esc(formatBrlCentavos(p.precoCentavos))}/${esc(p.ciclo)}</button>`
         : `<a href="/checkout?produto=${encodeURIComponent(p.slug)}" class="btn btn-ghost btn-block">Vender por ${esc(formatBrlCentavos(p.precoCentavos))}</a>`;
       return (
-        `<article class="card"><div class="flex-between"><h3>${esc(p.nome)}</h3>${p.destaque ? '<span class="tag tag-ok">Mais vendido</span>' : ''}</div>` +
+        `<article class="card"><div class="flex-between"><h3>${esc(p.nome)}</h3>${p.destaque ? '<span class="chip">Destaque</span>' : ''}</div>` +
         `<p class="kpi-value mt8">${esc(formatBrlCentavos(p.precoCentavos))}<span class="small muted" style="font-weight:600"> /${esc(p.ciclo)}</span></p>` +
         `<p class="muted mt8" style="font-size:var(--t-1)">${esc(p.descricao)}</p>` +
         `<p class="small muted mt16">${recorrente ? `${ativas(p.id)} assinantes ativos` : 'Compra única · sem mensalidade'}</p>` +
@@ -54,7 +54,7 @@ export function renderPlanosPage(
     if (st === 'pausada') return '<span class="tag tag-neutral">Pausada</span>';
     if (st === 'cancelada_fim_ciclo')
       return '<span class="tag tag-warn">Cancela no fim do ciclo</span>';
-    return '<span class="tag tag-bad">Cancelada</span>';
+    return '<span class="tag tag-neutral">Cancelada</span>';
   };
 
   const botao = (a: AssinaturaViewItem, acao: string, rotulo: string, classe: string) =>

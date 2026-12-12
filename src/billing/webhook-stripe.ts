@@ -38,7 +38,7 @@ function dadosDaFatura(fatura: Objeto): { subId: string; metadata?: Objeto } {
 
 type AssinaturaRow = typeof assinaturas.$inferSelect;
 
-/** Localiza pelo id da Stripe ou, se o checkout ainda não foi confirmado, pelo metadado da Fita. */
+/** Localiza pelo id da Stripe ou, se o checkout ainda não foi confirmado, pelo metadado da Pagro. */
 async function assinaturaDoEvento(
   db: AppDb,
   subId: string,
@@ -56,7 +56,7 @@ async function assinaturaDoEvento(
   return null;
 }
 
-/** Traduz um evento verificado da Stripe em lojista + efeito. Devolve null se não for da Fita. */
+/** Traduz um evento verificado da Stripe em lojista + efeito. Devolve null se não for da Pagro. */
 export async function resolverEventoStripe(
   db: AppDb,
   evento: EventoStripe,

@@ -10,7 +10,7 @@ import { etiquetaAmbiente, origemPublica } from './config';
 const PBKDF2_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const HASH_BYTES = 32;
-export const SESSION_COOKIE = 'fita_session';
+export const SESSION_COOKIE = 'pagro_session';
 
 export function randomHex(byteLength: number): string {
   const bytes = new Uint8Array(byteLength);

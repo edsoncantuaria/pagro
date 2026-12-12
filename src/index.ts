@@ -22,7 +22,7 @@ const app = new Hono<AppEnv>();
 app.get('/health', (c) =>
   c.json({
     ok: true,
-    service: 'fita',
+    service: 'pagro',
     integracoes: statusIntegracoes(c.env),
     timestamp: new Date().toISOString(),
   }),
@@ -48,14 +48,14 @@ app.onError((err, c) => {
     return c.json({ ok: false, erro: err.message, campo: err.campo }, err.status);
   }
   if (err instanceof ConfigError) {
-    console.error(`[fita] ${err.message}`);
+    console.error(`[pagro] ${err.message}`);
     return c.json(
       { ok: false, erro: err.message, configuracao: true, faltando: err.faltando },
       503,
     );
   }
   if (err instanceof ProviderError) {
-    console.error(`[fita] ${err.message}`);
+    console.error(`[pagro] ${err.message}`);
     return c.json(
       {
         ok: false,
@@ -65,7 +65,7 @@ app.onError((err, c) => {
     );
   }
   console.error(
-    `[fita] erro inesperado: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
+    `[pagro] erro inesperado: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
   );
   return c.json({ ok: false, erro: 'Erro interno. Tente novamente.' }, 500);
 });

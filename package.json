@@ -1,12 +1,12 @@
 {
-  "name": "fita",
-  "version": "1.0.0",
+  "name": "pagro",
+  "version": "1.2.0",
   "private": true,
-  "description": "Fita — starter reutilizável de pagamentos unificando Stripe (cartão e assinaturas) e Mercado Pago (Pix e boleto) em Cloudflare Workers + D1",
+  "description": "Pagro — starter reutilizável de pagamentos unificando Stripe (cartão e assinaturas) e Mercado Pago (Pix e boleto) em Cloudflare Workers + D1",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8788",
-    "db:migrate:local": "wrangler d1 migrations apply fita-db --local",
+    "db:migrate:local": "wrangler d1 migrations apply pagro-db --local",
     "seed": "tsx scripts/seed.ts",
     "lint": "eslint src test scripts",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.{ts,mjs}\" \"config/**/*.json\"",
