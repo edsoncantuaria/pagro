@@ -151,7 +151,8 @@ test.describe('pagamentos com provedores de teste', () => {
     );
     await page.goto('/checkout?produto=produto-avulso', { waitUntil: 'networkidle' });
     await preencherCliente(page);
-    await page.selectOption('#parcelas', '3');
+    await page.locator('.field:has(#parcelas) .ui-select-btn').click();
+    await page.getByRole('option', { name: /^3×/ }).click();
     await page.click('#btn-pagar');
     await page.waitForURL('https://checkout.stripe.test/**');
 
@@ -223,8 +224,10 @@ test.describe('pagamentos com provedores de teste', () => {
       .locator('#sel-fatura option', { hasText: nome })
       .first()
       .getAttribute('value');
-    await page.selectOption('#sel-fatura', fatura ?? '');
-    await page.selectOption('#sel-motivo', 'Outro');
+    await page.locator('.field:has(#sel-fatura) .ui-select-btn').click();
+    await page.locator(`.ui-select-list [data-value="${fatura}"]`).click();
+    await page.locator('.field:has(#sel-motivo) .ui-select-btn').click();
+    await page.getByRole('option', { name: 'Outro', exact: true }).click();
     await page.fill('#txt-outro', motivo);
     await page.click('#form-reembolso [type="submit"]');
     await expect(page.locator('#mcr-resumo')).toContainText(nome);

@@ -11,6 +11,7 @@ export interface ProdutoViewItem {
   ciclo: string;
   assinantesQtd: number;
   destaque: number;
+  imagem?: string | null;
 }
 
 export interface AssinaturaViewItem {
@@ -38,7 +39,7 @@ export function renderPlanosPage(
         ? `<button type="button" class="btn btn-primary btn-block" data-plano="${esc(p.id)}">Assinar ${esc(formatBrlCentavos(p.precoCentavos))}/${esc(p.ciclo)}</button>`
         : `<a href="/checkout?produto=${encodeURIComponent(p.slug)}" class="btn btn-ghost btn-block">Vender por ${esc(formatBrlCentavos(p.precoCentavos))}</a>`;
       return (
-        `<article class="card"><div class="flex-between"><h3>${esc(p.nome)}</h3>${p.destaque ? '<span class="chip">Destaque</span>' : ''}</div>` +
+        `<article class="card">${p.imagem ? `<img class="produto-foto" src="${esc(p.imagem)}" alt="Foto de ${esc(p.nome)}">` : ''}<div class="flex-between"><h3>${esc(p.nome)}</h3>${p.destaque ? '<span class="chip">Destaque</span>' : ''}</div>` +
         `<p class="kpi-value mt8">${esc(formatBrlCentavos(p.precoCentavos))}<span class="small muted" style="font-weight:600"> /${esc(p.ciclo)}</span></p>` +
         `<p class="muted mt8" style="font-size:var(--t-1)">${esc(p.descricao)}</p>` +
         `<p class="small muted mt16">${recorrente ? `${ativas(p.id)} assinantes ativos` : 'Compra única · sem mensalidade'}</p>` +
@@ -98,6 +99,11 @@ export function renderPlanosPage(
           <div class="field"><label for="pr-desc">Descrição</label><input id="pr-desc" maxlength="200"></div>
           <div class="field"><label for="pr-ciclo">Cobrança</label><select id="pr-ciclo"><option value="único">Compra única</option><option value="mês">Assinatura mensal</option></select></div>
         </div>
+        <div class="field"><span class="field-label" id="pr-foto-label">Foto do produto</span>
+          <div class="foto-campo"><img id="pr-foto-preview" class="produto-foto-preview" alt="" hidden>
+          <label class="btn btn-ghost btn-sm" for="pr-foto">Escolher foto</label>
+          <span class="hint" id="pr-foto-nome">PNG, JPEG ou WebP; reduzimos antes de salvar.</span></div>
+          <input id="pr-foto" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-labelledby="pr-foto-label"></div>
         <button type="submit" class="btn btn-dark">Cadastrar produto</button>
       </form>
     </section>

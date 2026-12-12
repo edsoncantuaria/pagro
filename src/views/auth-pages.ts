@@ -24,6 +24,7 @@ function authShell(title: string, body: string): string {
     <p class="center small muted mt24"><a href="/" style="color:var(--ink);font-weight:800;text-decoration:underline">← Voltar para o início</a></p>
   </div>
 </main>
+<script src="/js/ui-select.js"></script>
 <script src="/js/pagro.js"></script>
 <script src="/js/auth.js"></script>
 </body>

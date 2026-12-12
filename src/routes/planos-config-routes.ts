@@ -43,6 +43,14 @@ planosConfigRoutes.post('/api/produtos', async (c) => {
   const descricao = String(body.descricao ?? '').trim();
   const precoCentavos = Math.round(Number(body.precoCentavos));
   const recorrente = body.ciclo === 'mês';
+  const imagem = typeof body.imagem === 'string' && body.imagem ? body.imagem : null;
+  if (
+    imagem &&
+    (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(imagem) ||
+      imagem.length > 220_000)
+  ) {
+    throw new RequestError('Foto do produto inválida ou maior que o limite.', 'imagem');
+  }
   if (nome.length < 2 || nome.length > 80) {
     throw new RequestError('Informe o nome do produto (2 a 80 caracteres).', 'nome');
   }
@@ -70,6 +78,7 @@ planosConfigRoutes.post('/api/produtos', async (c) => {
     ciclo: recorrente ? 'mês' : 'único',
     assinantesQtd: 0,
     destaque: 0,
+    imagem,
     criadoEm: new Date().toISOString(),
   });
   return c.json({ ok: true, id, slug, mensagem: `Produto "${nome}" cadastrado.` }, 201);

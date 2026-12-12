@@ -247,6 +247,7 @@ export function renderLandingPage(): string {
     <span class="mono">Cloudflare Workers + D1</span>
   </div>
 </footer>
+<script src="/js/ui-select.js"></script>
 <script src="/js/pagro.js"></script>
 </body>
 </html>`;
