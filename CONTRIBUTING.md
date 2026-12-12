@@ -1,4 +1,4 @@
-# Contribuindo com a Fita
+# Contribuindo com a Pagro
 
 Contribuições são bem-vindas desde que respeitem as regras do projeto:
 

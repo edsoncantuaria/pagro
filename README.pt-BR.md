@@ -1,8 +1,8 @@
 <div align="center">
 
-<h1>FITA</h1>
+<img src="public/assets/logo.svg" alt="Pagro" width="220" height="64">
 
-<p><strong>Eu recebo. Eu concilio. Eu comprovo.</strong><br>
+<p><strong>Starter de pagamentos para Cloudflare Workers + D1.</strong><br>
 Base reutilizável de pagamentos que unifica <strong>Stripe</strong> (cartão e assinaturas) e <strong>Mercado Pago</strong> (Pix e boleto) em um único modelo em Cloudflare Workers + D1.</p>
 
 <p>
@@ -20,11 +20,19 @@ Base reutilizável de pagamentos que unifica <strong>Stripe</strong> (cartão e 
 
 ## O que é
 
-A **Fita** é um app de cobrança full-stack em **Cloudflare Workers + D1 + Hono + Drizzle ORM**. Modela vendas, faturas numeradas, parcelas, assinaturas, reembolsos, entregas de webhook e conciliação de extratos em um só schema, seja o pagamento por cartão (Stripe ou Mercado Pago), Pix ou boleto (Mercado Pago).
+A **Pagro** é um app de cobrança full-stack em **Cloudflare Workers + D1 + Hono + Drizzle ORM**. Modela vendas, faturas numeradas, parcelas, assinaturas, reembolsos, entregas de webhook e conciliação de extratos em um só schema, seja o pagamento por cartão (Stripe ou Mercado Pago), Pix ou boleto (Mercado Pago).
 
-O dinheiro só se move pelas APIs reais dos provedores. Um pagamento só vira `paga` depois de um **webhook assinado** ou depois que a Fita **consulta o provedor** e ele confirma. Dados de cartão nunca passam pela Fita: o cartão é pago no checkout hospedado do provedor.
+O dinheiro só se move pelas APIs reais dos provedores. Um pagamento só vira `paga` depois de um **webhook assinado** ou depois que a Pagro **consulta o provedor** e ele confirma. Dados de cartão nunca passam pela Pagro: o cartão é pago no checkout hospedado do provedor.
 
-A identidade visual segue a gramática **papel em primeiro lugar**: fita de recibo térmico, fontes `Archivo` + `Spline Sans Mono` auto-hospedadas, zero CDN em runtime.
+A interface usa campo ocre com fita de papel creme serrilhada, fontes `Archivo` + `Spline Sans Mono` auto-hospedadas e zero CDN em runtime. Os estados de pagamento são sempre ícone + rótulo: **pago** (carimbo verde), **pendente** (carimbo ocre vazado) e **falhou** (carimbo vermelho riscado).
+
+## Reaproveitando como base
+
+A rota do pagamento é: `POST /api/checkout` → adaptador do provedor (`src/billing/gateways/`) → webhook assinado (`/webhooks/stripe`, `/webhooks/mercadopago`) → livro de parcelas (`src/billing/ledger.ts`) → conciliação (`src/conciliacao/`). Faça o fork, troque produtos e taxas (`config/taxas.json`), defina as variáveis abaixo e mantenha a rota. Veja o [guia de reaproveitamento](docs/guia-reaproveitamento.md).
+
+### Atualizando uma instalação anterior à 1.2.0
+
+O Worker agora é `pagro` e o banco D1 `pagro-db` no `wrangler.jsonc`. Um D1 remoto criado com o nome anterior precisa de ajuste **antes** do deploy: aponte `database_name` de volta para o banco existente ou crie `pagro-db` e migre os dados. O nome novo cria um Worker novo, então os segredos precisam ser definidos de novo com `wrangler secret put`; o cookie de sessão também mudou, e quem estava logado entra outra vez. Detalhes no [CHANGELOG](CHANGELOG.md).
 
 ## O que não é
 
@@ -72,13 +80,13 @@ Sem as variáveis de um provedor, tudo que depende dele responde **503** citando
 
 ```bash
 npx wrangler login
-npx wrangler d1 create fita-db
+npx wrangler d1 create pagro-db
 ```
 
 O `d1 create` imprime um `database_id`. Cole-o no `wrangler.jsonc` como `"database_id"` dentro da entrada de `d1_databases` (o arquivo vem sem id de propósito; não commite um id que não seja seu). Depois:
 
 ```bash
-npx wrangler d1 migrations apply fita-db --remote
+npx wrangler d1 migrations apply pagro-db --remote
 npx wrangler secret put APP_URL
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put STRIPE_WEBHOOK_SECRET
@@ -96,11 +104,11 @@ Pule os segredos do provedor que você não usa (e defina `CARD_PROVIDER=mercado
 
 ## Funcionalidades
 
-- **Checkout (`/checkout`)**: cartão na página hospedada do provedor (à vista, 2–12× sem juros ou 50% agora + 50% depois), Pix com copia e cola + QR e desconto configurável, boleto com a linha digitável do provedor. O preço sempre vem do produto no banco. Parcelamento e pagamento parcial são um *carnê* gerido pela Fita: cada parcela é uma cobrança real separada, a primeira no checkout e as demais em `/checkout?parcela=<id>`.
+- **Checkout (`/checkout`)**: cartão na página hospedada do provedor (à vista, 2–12× sem juros ou 50% agora + 50% depois), Pix com copia e cola + QR e desconto configurável, boleto com a linha digitável do provedor. O preço sempre vem do produto no banco. Parcelamento e pagamento parcial são um *carnê* gerido pela Pagro: cada parcela é uma cobrança real separada, a primeira no checkout e as demais em `/checkout?parcela=<id>`.
 - **Assinaturas (`/planos`)**: produtos recorrentes no Stripe Checkout; pausar, retentar, reativar e cancelar no fim do ciclo; cada ciclo pago é registrado uma única vez.
 - **Faturas e recibos (`/faturas`)**: filtros, gaveta do recibo, download `.txt` e exportação CSV.
 - **Reembolsos (`/reembolso`)**: total ou parcial, motivo obrigatório, distribuído pelas parcelas pagas via API de reembolso do provedor.
-- **Conciliação (`/conciliacao`)**: compara o que a Fita registrou como pago com o que Stripe e Mercado Pago informam no mês, aponta divergências e permite resolvê-las com motivo (valores nunca são sobrescritos); exportações CSV e contábil.
+- **Conciliação (`/conciliacao`)**: compara o que a Pagro registrou como pago com o que Stripe e Mercado Pago informam no mês, aponta divergências e permite resolvê-las com motivo (valores nunca são sobrescritos); exportações CSV e contábil.
 - **Webhooks (`/webhooks`)**: `/webhooks/stripe` (`Stripe-Signature`, janela de 5 minutos) e `/webhooks/mercadopago` (`x-signature`) assinados, comparação em tempo constante, chave de idempotência por evento, reenvio de entregas com falha.
 - **Autenticação**: PBKDF2-SHA256 (100.000 iterações), cookies `HttpOnly`, rate limit, isolamento por lojista, link de redefinição de uso único enviado por SMTP (o token nunca volta ao navegador).
 
@@ -115,7 +123,7 @@ Pule os segredos do provedor que você não usa (e defina `CARD_PROVIDER=mercado
 | Idempotência de webhooks em banco SQLite real | [test/unit/idempotencia.test.ts](test/unit/idempotencia.test.ts) |
 | Centavos, taxas, configuração por ambiente, CPF/CEP, limites de reembolso, PBKDF2 | [test/unit/money-validacoes.test.ts](test/unit/money-validacoes.test.ts) |
 | HMAC, CRC16 do Pix, resumo de conciliação | [test/unit/webhooks-conciliacao.test.ts](test/unit/webhooks-conciliacao.test.ts) |
-| Fluxos no navegador: login, cadastro, Pix aprovado, boleto, cartão hospedado + webhook assinado, recuperação de senha, layout em 1440px e 390px | [test/e2e/fita.spec.ts](test/e2e/fita.spec.ts) |
+| Fluxos no navegador: login, cadastro, Pix aprovado, boleto, cartão hospedado + webhook assinado, recuperação de senha, layout em 1440px e 390px | [test/e2e/pagro.spec.ts](test/e2e/pagro.spec.ts) |
 
 Os testes automatizados nunca chamam um provedor real: `test/support/` tem dublês em processo de Stripe, Mercado Pago e de um servidor SMTP, acessados por `STRIPE_API_BASE`, `MP_API_BASE` e `SMTP_*`. O código da aplicação não tem modo de simulação.
 
@@ -148,7 +156,7 @@ npm ci && npm run check && npm test && npm run test:e2e
 
 ## Perguntas frequentes
 
-- **A Fita processa dinheiro real?** Sim, quando você configura credenciais de produção dos provedores. Nada no código bloqueia nem simula cobranças.
+- **A Pagro processa dinheiro real?** Sim, quando você configura credenciais de produção dos provedores. Nada no código bloqueia nem simula cobranças.
 - **E se um webhook chegar duas vezes?** `webhook_events.idempotency_key` evita efeito duplicado depois que o evento respondeu HTTP 200.
 - **Como mudo preços e taxas?** Produtos são criados em `/planos`; taxas e desconto Pix em `/configuracoes` (padrões em `config/taxas.json`).
 

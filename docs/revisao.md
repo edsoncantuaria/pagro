@@ -1,4 +1,4 @@
-# Revisão e Rubrica — Fita
+# Revisão e Rubrica — Pagro
 
 Avaliação objetiva após implementação completa na branch `work`.
 

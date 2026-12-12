@@ -1,6 +1,10 @@
-# Guia de Reaproveitamento — Fita
+# Guia de Reaproveitamento — Pagro
 
-A **Fita** foi desenhada para ser reutilizada como base de pagamentos em novos projetos.
+A **Pagro** foi desenhada para ser reutilizada como base de pagamentos em novos projetos.
+
+## 0. Rota do pagamento
+
+`POST /api/checkout` → adaptador do provedor (`src/billing/gateways/`) → webhook assinado (`src/routes/webhook-routes.ts`) → livro de parcelas (`src/billing/ledger.ts`) → conciliação (`src/conciliacao/`). Ao reaproveitar, mantenha essa rota e troque produtos, taxas e telas.
 
 ## 1. Configuração por loja
 
@@ -12,14 +16,14 @@ A **Fita** foi desenhada para ser reutilizada como base de pagamentos em novos p
 1. Crie o banco e cole o id em `wrangler.jsonc`:
 
 ```bash
-npx wrangler d1 create fita-db
+npx wrangler d1 create pagro-db
 ```
 
 2. Aplique as migrações (local e remoto):
 
 ```bash
 npm run db:migrate:local
-npx wrangler d1 migrations apply fita-db --remote
+npx wrangler d1 migrations apply pagro-db --remote
 ```
 
 3. Opcional, só local: `SEED_EMAIL=… SEED_PASSWORD=… npm run seed` cria uma conta e produtos de exemplo (`scripts/seed-data.json`).

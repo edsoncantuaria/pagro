@@ -1,6 +1,6 @@
 ---
 name: Sugestão de melhoria
-about: Proponha uma melhoria ou ajuste para a Fita
+about: Proponha uma melhoria ou ajuste para a Pagro
 title: '[Melhoria] '
 labels: enhancement
 ---

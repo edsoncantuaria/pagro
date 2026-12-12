@@ -1,8 +1,8 @@
 <div align="center">
 
-<h1>FITA</h1>
+<img src="public/assets/logo.svg" alt="Pagro" width="220" height="64">
 
-<p><strong>Recibo, concilio y compruebo.</strong><br>
+<p><strong>Starter de pagos para Cloudflare Workers + D1.</strong><br>
 Base reutilizable de pagos que unifica <strong>Stripe</strong> (tarjeta y suscripciones) y <strong>Mercado Pago</strong> (Pix y boleto) en Cloudflare Workers + D1.</p>
 
 <p>
@@ -16,7 +16,15 @@ Base reutilizable de pagos que unifica <strong>Stripe</strong> (tarjeta y suscri
 
 ## Qué es
 
-**Fita** unifica checkout de tarjeta en la página alojada del proveedor (contado, 2–12× sin interés o 50% + 50%), Pix con QR, boleto, suscripciones, reembolsos con motivo obligatorio, webhooks firmados e idempotentes y conciliación con los extractos de Stripe y Mercado Pago. Un pago solo pasa a `paga` tras un webhook firmado o tras consultar al proveedor; la Fita nunca ve el número de la tarjeta.
+**Pagro** unifica checkout de tarjeta en la página alojada del proveedor (contado, 2–12× sin interés o 50% + 50%), Pix con QR, boleto, suscripciones, reembolsos con motivo obligatorio, webhooks firmados e idempotentes y conciliación con los extractos de Stripe y Mercado Pago. Un pago solo pasa a `paga` tras un webhook firmado o tras consultar al proveedor; Pagro nunca ve el número de la tarjeta.
+
+## Reutilizarlo como base
+
+La ruta del pago es: `POST /api/checkout` → adaptador del proveedor (`src/billing/gateways/`) → webhook firmado (`/webhooks/stripe`, `/webhooks/mercadopago`) → libro de cuotas (`src/billing/ledger.ts`) → conciliación (`src/conciliacao/`). Haz el fork, cambia productos y tarifas (`config/taxas.json`), define las variables y mantén la ruta. Los estados son siempre icono + etiqueta: **pagado** (sello verde), **pendiente** (sello ocre hueco) y **fallido** (sello rojo tachado).
+
+### Actualizar una instalación anterior a la 1.2.0
+
+El Worker ahora es `pagro` y la base D1 `pagro-db` en `wrangler.jsonc`. Una D1 remota creada con el nombre anterior necesita un ajuste **antes** del despliegue: vuelve `database_name` a la base existente o crea `pagro-db` y migra los datos. El nombre nuevo crea un Worker nuevo, así que hay que definir los secretos otra vez con `wrangler secret put`; la cookie de sesión también cambió y hay que iniciar sesión de nuevo. Detalles en el [CHANGELOG](CHANGELOG.md).
 
 ## Inicio rápido
 

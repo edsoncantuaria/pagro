@@ -1,6 +1,22 @@
 # Changelog
 
-Todas as mudanças relevantes da **Fita** são documentadas aqui.
+Todas as mudanças relevantes do projeto são documentadas aqui. Até a 1.1.0 o projeto se chamava **Fita**; a partir da 1.2.0 é **Pagro**.
+
+## [1.2.0] — 2026-12-12
+
+Rebrand de Fita para Pagro e nova identidade visual. Sem mudança de lógica de negócio, API ou provedores.
+
+### Alterado
+- **Nome**: Fita → Pagro em título, logo, landing, app, e-mails, metadados, READMEs, docs, `package.json` e testes. Worker `pagro` e D1 `pagro-db` em `wrangler.jsonc` (um D1 remoto antigo precisa de ajuste antes do deploy; ver README), cookie `pagro_session`, códigos de erro `PAGRO-CONFIG`/`PAGRO-PROVIDER`, prefixo de logs `[pagro]`, chaves de idempotência `pagro-*`, CSVs `pagro-*.csv`, `public/css/pagro.css`, `public/js/pagro.js`, `test/e2e/pagro.spec.ts`. Não existiam variáveis `FITA_*`; as variáveis de ambiente não mudam.
+- **Identidade**: campo ocre `#B7791F` na landing e nas superfícies principais do app (barra lateral, cabeçalho, barra inferior no mobile); fita de papel creme serrilhada; trio pago/pendente/falhou com ícone e rótulo; landing própria em uma coluna com a rota do pagamento, módulos, estados e variáveis; indicadores do painel em uma só fita.
+- Logo e favicon novos (`public/assets/logo.svg`); capturas e `og.png` regeneradas.
+- Instalação existente: o D1 remoto antigo (`fita-db`) exige ajustar `database_name` ou migrar para `pagro-db` antes do deploy.
+
+### Corrigido
+- Telas vazias não afirmam mais um estado que não existe: sem carimbo "Conferido" em faturas, sem "Paga" no reembolso sem fatura, sem "100% conciliado" sem extrato; faturas, webhooks e reembolsos ganharam estado vazio.
+- "Mais vendido" (sem venda que o sustentasse) virou "Destaque"; a data da linha de reembolso recém-emitido era fixa e agora é a do dia.
+- O risco de "falhou" ficou só em pagamento ou entrega com falha; reembolso tem selo próprio.
+- Mobile: conteúdo deixava de vazar sob a barra inferior, item atual visível nela, cabeçalho da landing em uma linha e linhas de integrações sem sobreposição.
 
 ## [1.1.0] — 2026-12-11
 

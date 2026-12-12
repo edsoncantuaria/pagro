@@ -1,9 +1,9 @@
 <div align="center">
 
-<h1>FITA</h1>
+<img src="public/assets/logo.svg" alt="Pagro" width="220" height="64">
 
-<p><strong>I receive. I reconcile. I prove.</strong><br>
-Reusable payments base unifying <strong>Stripe</strong> (card &amp; subscriptions) and <strong>Mercado Pago</strong> (Pix &amp; boleto) under a single Cloudflare Workers + D1 model.</p>
+<p><strong>Payments starter for Cloudflare Workers + D1.</strong><br>
+Reusable base unifying <strong>Stripe</strong> (card &amp; subscriptions) and <strong>Mercado Pago</strong> (Pix &amp; boleto) under a single Cloudflare Workers + D1 model.</p>
 
 <p>
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
@@ -20,11 +20,19 @@ Reusable payments base unifying <strong>Stripe</strong> (card &amp; subscription
 
 ## What it is
 
-**Fita** is a full-stack billing app built on **Cloudflare Workers + D1 + Hono + Drizzle ORM**. It models sales, numbered invoices, installments, subscriptions, refunds, webhook deliveries and statement reconciliation in one schema, whether the customer paid by card (Stripe or Mercado Pago), Pix or boleto (Mercado Pago).
+**Pagro** is a full-stack billing app built on **Cloudflare Workers + D1 + Hono + Drizzle ORM**. It models sales, numbered invoices, installments, subscriptions, refunds, webhook deliveries and statement reconciliation in one schema, whether the customer paid by card (Stripe or Mercado Pago), Pix or boleto (Mercado Pago).
 
-Money only moves through the providers' real APIs. A payment becomes `paga` only after a **signed webhook** or after Fita **queries the provider** and the provider confirms it. Card data never touches Fita: cards are paid on the provider's hosted checkout.
+Money only moves through the providers' real APIs. A payment becomes `paga` only after a **signed webhook** or after Pagro **queries the provider** and the provider confirms it. Card data never touches Pagro: cards are paid on the provider's hosted checkout.
 
-Its visual identity follows a **paper-first** grammar: thermal receipt tape, self-hosted `Archivo` + `Spline Sans Mono` fonts, zero runtime CDNs.
+The interface uses an ocher field with a serrated cream paper tape, self-hosted `Archivo` + `Spline Sans Mono` fonts and no runtime CDNs. Payment states are always an icon plus a label: **paid** (green stamp), **pending** (hollow ocher stamp) and **failed** (struck red stamp).
+
+## Reusing it as a base
+
+The payment route is: `POST /api/checkout` → provider adapter (`src/billing/gateways/`) → signed webhook (`/webhooks/stripe`, `/webhooks/mercadopago`) → installment ledger (`src/billing/ledger.ts`) → reconciliation (`src/conciliacao/`). Fork it, replace the products and fees (`config/taxas.json`), set the variables below and keep the route. See the [reuse guide](docs/guia-reaproveitamento.md).
+
+### Upgrading an install older than 1.2.0
+
+The Worker is now `pagro` and the D1 database `pagro-db` in `wrangler.jsonc`. A remote D1 created under the previous name needs adjusting **before** deploying: either point `database_name` back to your existing database or create `pagro-db` and migrate the data. The new Worker name creates a new Worker, so secrets must be set again with `wrangler secret put`; the session cookie changed too, so users sign in again. Details in the [CHANGELOG](CHANGELOG.md).
 
 ## What it is not
 
@@ -72,13 +80,13 @@ Without the variables of a provider, anything that needs it answers **503** nami
 
 ```bash
 npx wrangler login
-npx wrangler d1 create fita-db
+npx wrangler d1 create pagro-db
 ```
 
 `d1 create` prints a `database_id`. Paste it into `wrangler.jsonc` as `"database_id"` inside the `d1_databases` entry (the file ships without one on purpose; do not commit an id that is not yours). Then:
 
 ```bash
-npx wrangler d1 migrations apply fita-db --remote
+npx wrangler d1 migrations apply pagro-db --remote
 npx wrangler secret put APP_URL
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put STRIPE_WEBHOOK_SECRET
@@ -96,11 +104,11 @@ Skip the secrets of a provider you do not use (and set `CARD_PROVIDER=mercadopag
 
 ## Features
 
-- **Checkout (`/checkout`)**: card on the provider's hosted page (one-shot, 2–12× interest-free, or 50% now + 50% later), Pix with copy-and-paste + QR and a configurable discount, boleto with the provider's barcode line. Price always comes from the product in the database. Installments and partial payment are a Fita-managed *carnê*: every installment is a separate real charge, the first at checkout, the rest from `/checkout?parcela=<id>`.
+- **Checkout (`/checkout`)**: card on the provider's hosted page (one-shot, 2–12× interest-free, or 50% now + 50% later), Pix with copy-and-paste + QR and a configurable discount, boleto with the provider's barcode line. Price always comes from the product in the database. Installments and partial payment are a Pagro-managed *carnê*: every installment is a separate real charge, the first at checkout, the rest from `/checkout?parcela=<id>`.
 - **Subscriptions (`/planos`)**: recurring products on Stripe Checkout; pause, retry, reactivate and cancel at period end; each paid cycle is recorded once.
 - **Invoices & receipts (`/faturas`)**: filters, receipt drawer, `.txt` download and CSV export.
 - **Refunds (`/reembolso`)**: total or partial, mandatory reason, spread over the paid installments through the provider's refund API.
-- **Reconciliation (`/conciliacao`)**: compares what Fita recorded as paid with what Stripe and Mercado Pago report for the month, flags divergences and lets you resolve them with a reason (values are never overwritten); CSV and accounting exports.
+- **Reconciliation (`/conciliacao`)**: compares what Pagro recorded as paid with what Stripe and Mercado Pago report for the month, flags divergences and lets you resolve them with a reason (values are never overwritten); CSV and accounting exports.
 - **Webhooks (`/webhooks`)**: signed `/webhooks/stripe` (`Stripe-Signature`, 5-minute window) and `/webhooks/mercadopago` (`x-signature`), constant-time comparison, idempotency key per event, retry of failed deliveries.
 - **Auth**: PBKDF2-SHA256 (100,000 iterations), `HttpOnly` cookies, rate limiting, tenant isolation, single-use password-reset links sent by SMTP (the token is never returned to the browser).
 
@@ -115,7 +123,7 @@ Skip the secrets of a provider you do not use (and set `CARD_PROVIDER=mercadopag
 | Webhook idempotency on a real SQLite database | [test/unit/idempotencia.test.ts](test/unit/idempotencia.test.ts) |
 | Cents arithmetic, fees, environment configuration, CPF/CEP, refund limits, PBKDF2 | [test/unit/money-validacoes.test.ts](test/unit/money-validacoes.test.ts) |
 | HMAC verification, Pix CRC16, reconciliation summary | [test/unit/webhooks-conciliacao.test.ts](test/unit/webhooks-conciliacao.test.ts) |
-| Browser flows: login, signup, Pix approval, boleto, hosted card + signed webhook, password recovery, layout at 1440px and 390px | [test/e2e/fita.spec.ts](test/e2e/fita.spec.ts) |
+| Browser flows: login, signup, Pix approval, boleto, hosted card + signed webhook, password recovery, layout at 1440px and 390px | [test/e2e/pagro.spec.ts](test/e2e/pagro.spec.ts) |
 
 The automated tests never call a real provider: `test/support/` holds in-process fakes of Stripe, Mercado Pago and an SMTP server, reached through `STRIPE_API_BASE`, `MP_API_BASE` and `SMTP_*`. The application code has no simulation mode.
 
@@ -156,7 +164,7 @@ The application UI and domain copy are in Brazilian Portuguese (`pt-BR`), matchi
 
 ## FAQ
 
-- **Can Fita process real money?** Yes, once you configure live provider credentials. Nothing in the code blocks or simulates charges.
+- **Can Pagro process real money?** Yes, once you configure live provider credentials. Nothing in the code blocks or simulates charges.
 - **What if a webhook is delivered twice?** `webhook_events.idempotency_key` prevents duplicate side effects once an event returned HTTP 200.
 - **How do I change prices and fees?** Products are created in `/planos`; fees and the Pix discount in `/configuracoes` (defaults in `config/taxas.json`).
 

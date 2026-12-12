@@ -1,6 +1,6 @@
 ---
 name: Relato de bug
-about: Reporte um comportamento inesperado na Fita
+about: Reporte um comportamento inesperado na Pagro
 title: '[Bug] '
 labels: bug
 ---

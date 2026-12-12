@@ -2,7 +2,7 @@
 
 ## Escopo
 
-- Cobranças reais passam apenas pelas APIs da Stripe e do Mercado Pago; a Fita nunca recebe nem guarda número de cartão (checkout hospedado).
+- Cobranças reais passam apenas pelas APIs da Stripe e do Mercado Pago; a Pagro nunca recebe nem guarda número de cartão (checkout hospedado).
 - Segredos (`STRIPE_*`, `MP_*`, `SMTP_*`) vivem no ambiente do Worker (`wrangler secret put`) e nunca no repositório; `.env.example` e `.dev.vars.example` listam só nomes.
 - Webhooks exigem assinatura válida (`Stripe-Signature` com janela de 5 minutos e `x-signature` do Mercado Pago), comparada em tempo constante; sem assinatura válida o evento é rejeitado e nada é alterado.
 - O estado de um pagamento só muda por webhook assinado ou por consulta ao provedor; o valor cobrado vem do produto no banco.
