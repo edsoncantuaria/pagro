@@ -13,7 +13,7 @@ import { crc16Ccitt, gerarQrSvg, validarPixEmv } from '../../src/mp/pix-boleto';
 
 describe('Assinatura de webhooks Stripe e Mercado Pago', () => {
   it('aceita Stripe-Signature válida e rejeita inválida ou expirada', async () => {
-    const secret = 'whsec_teste_fita';
+    const secret = 'whsec_teste_pagro';
     const body = JSON.stringify({ id: 'evt_1', type: 'payment_intent.succeeded' });
     const now = 1_765_300_000;
     const sig = await hmacSha256Hex(secret, `${now}.${body}`);
@@ -55,12 +55,12 @@ describe('Assinatura de webhooks Stripe e Mercado Pago', () => {
 
 describe('Mercado Pago — Pix copia e cola', () => {
   const base =
-    '00020126330014br.gov.bcb.pix0111chave-teste5204000053039865802BR5909Fita Test6009SAO PAULO6304';
+    '00020126330014br.gov.bcb.pix0111chave-teste5204000053039865802BR5909PagroTest6009SAO PAULO6304';
 
   it('aceita o EMV com CRC16 correto e rejeita adulterado ou sem CRC', () => {
     const emv = `${base}${crc16Ccitt(base)}`;
     expect(validarPixEmv(emv)).toBe(true);
-    expect(validarPixEmv(emv.replace('Fita', 'Fits'))).toBe(false);
+    expect(validarPixEmv(emv.replace('Pagro', 'Pagrx'))).toBe(false);
     expect(validarPixEmv('0002016304')).toBe(false);
     expect(validarPixEmv('')).toBe(false);
   });

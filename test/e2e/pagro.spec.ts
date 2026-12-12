@@ -39,7 +39,7 @@ test.describe('acesso', () => {
     }
     expect((await request.get('/estados')).status()).toBe(404);
     await page.goto('/login');
-    await expect(page.locator('body')).not.toContainText(/demo|modo teste|fita-demo/i);
+    await expect(page.locator('body')).not.toContainText(/demo|modo teste|pagro-demo/i);
   });
 
   test('login com a conta do seed, e-mail ou senha errados são recusados', async ({ page }) => {
@@ -54,7 +54,7 @@ test.describe('acesso', () => {
   test('cadastro de novo lojista', async ({ page }) => {
     await page.goto('/cadastro', { waitUntil: 'networkidle' });
     await page.fill('#nome-loja', 'Cafeteria Teste');
-    await page.fill('#email', `loja_${Date.now()}@fita.test`);
+    await page.fill('#email', `loja_${Date.now()}@pagro.test`);
     await page.fill('#senha', 'senha-forte-123');
     await page.click('#btn-cadastro');
     await page.waitForURL('**/dashboard');
@@ -193,6 +193,50 @@ test.describe('pagamentos com provedores de teste', () => {
     await expect(page.locator('#faturas-body tr').first()).toContainText(/parcial/i);
   });
 
+  test('nome do cliente e motivo com HTML aparecem como texto, sem virar elemento', async ({
+    page,
+    request,
+  }) => {
+    const nome = 'Eva <img src=x data-xss="nome">';
+    const motivo = '<b data-xss="motivo">"duplicado"</b>';
+    const injetados = page.locator('[data-xss]');
+
+    await page.goto('/checkout?produto=produto-avulso', { waitUntil: 'networkidle' });
+    await page.click('.pay-tab[data-tab="pix"]');
+    await preencherCliente(page);
+    await page.fill('#cli-nome', nome);
+    await page.click('#btn-pagar');
+    await expect(page.locator('#pix-copia')).not.toBeEmpty();
+    const pagamentos = (await (await request.get(`${CONTROLE}/mp/pagamentos`)).json()) as Array<{
+      id: number;
+    }>;
+    await request.post(`${CONTROLE}/mp/aprovar?id=${pagamentos.at(-1)?.id}`);
+    await expect(page.locator('#pix-ok')).toBeVisible({ timeout: 15_000 });
+
+    await page.goto('/faturas', { waitUntil: 'networkidle' });
+    await page.locator('#faturas-body tr', { hasText: nome }).first().click();
+    await expect(page.locator('#drawer-receipt')).toContainText(nome);
+    await expect(injetados).toHaveCount(0);
+
+    await page.goto('/reembolso', { waitUntil: 'networkidle' });
+    const fatura = await page
+      .locator('#sel-fatura option', { hasText: nome })
+      .first()
+      .getAttribute('value');
+    await page.selectOption('#sel-fatura', fatura ?? '');
+    await page.selectOption('#sel-motivo', 'Outro');
+    await page.fill('#txt-outro', motivo);
+    await page.click('#form-reembolso [type="submit"]');
+    await expect(page.locator('#mcr-resumo')).toContainText(nome);
+    await expect(page.locator('#mcr-resumo')).toContainText(motivo);
+    await expect(injetados).toHaveCount(0);
+
+    await page.click('#btn-confirmar-reemb');
+    await expect(page.locator('#hist-body tr').first()).toContainText(motivo);
+    await expect(page.locator('#hist-body tr').first()).toContainText(nome);
+    await expect(injetados).toHaveCount(0);
+  });
+
   test('webhooks: lista eventos recebidos e a configuração mostra integrações sem expor segredos', async ({
     page,
   }) => {
@@ -210,7 +254,7 @@ test.describe('recuperação de senha por e-mail', () => {
     page,
     request,
   }) => {
-    const email = `recuperar_${Date.now()}@fita.test`;
+    const email = `recuperar_${Date.now()}@pagro.test`;
     await page.goto('/cadastro', { waitUntil: 'networkidle' });
     await page.fill('#nome-loja', 'Loja Recuperar');
     await page.fill('#email', email);

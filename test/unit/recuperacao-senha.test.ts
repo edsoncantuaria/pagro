@@ -23,10 +23,14 @@ describe('recuperação de senha por SMTP', () => {
     expect(corpo).not.toMatch(/token|redefinir\?/i);
 
     const email = amb.smtp.emails.at(-1);
-    expect(email).toMatchObject({ para: EMAIL, usuario: 'usuario-smtp', de: 'no-reply@fita.test' });
+    expect(email).toMatchObject({
+      para: EMAIL,
+      usuario: 'usuario-smtp',
+      de: 'no-reply@pagro.test',
+    });
     const token = /\/redefinir\?token=([0-9a-f]+)/.exec(email?.texto ?? '')?.[1];
     expect(token).toBeTruthy();
-    expect(email?.texto).toContain('https://fita.test/redefinir');
+    expect(email?.texto).toContain('https://pagro.test/redefinir');
     const armazenado = amb.sqlite.prepare('SELECT token_hash FROM tokens_reset').get() as {
       token_hash: string;
     };
@@ -86,7 +90,7 @@ describe('recuperação de senha por SMTP', () => {
 describe('cliente SMTP', () => {
   it('codifica assunto e corpo UTF-8 e protege linhas começadas por ponto', async () => {
     await enviarPorSmtp(
-      { host: '127.0.0.1', port: amb.smtp.porta, user: 'u', pass: 'p', from: 'a@fita.test' },
+      { host: '127.0.0.1', port: amb.smtp.porta, user: 'u', pass: 'p', from: 'a@pagro.test' },
       {
         para: 'b@cliente.test',
         assunto: 'Recuperação de senha',
@@ -103,7 +107,7 @@ describe('cliente SMTP', () => {
   it('recusa autenticar em texto puro quando o servidor remoto não oferece TLS', async () => {
     await expect(
       enviarPorSmtp(
-        { host: 'smtp.exemplo.invalid', port: 25, user: 'u', pass: 'p', from: 'a@fita.test' },
+        { host: 'smtp.exemplo.invalid', port: 25, user: 'u', pass: 'p', from: 'a@pagro.test' },
         { para: 'b@cliente.test', assunto: 'x', texto: 'y' },
         () => {
           throw new Error('conexão não deve prosseguir');

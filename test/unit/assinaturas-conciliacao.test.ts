@@ -122,7 +122,7 @@ describe('assinaturas', () => {
 });
 
 describe('conciliação com os provedores', () => {
-  it('compara o que a Fita baixou com o que Stripe e Mercado Pago informam e aponta divergência', async () => {
+  it('compara o que a Pagro baixou com o que Stripe e Mercado Pago informam e aponta divergência', async () => {
     const produtoId = amb.produto(lojistaId, 10000);
     const corpo = (await (
       await amb.req('/api/checkout', {

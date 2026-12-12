@@ -7,7 +7,7 @@ import { type StripeFake, subirStripeFake } from './fake-stripe';
 
 export const SEGREDO_STRIPE = 'whsec_teste_unitario';
 export const SEGREDO_MP = 'mp_segredo_teste_unitario';
-export const ORIGEM = 'https://fita.test';
+export const ORIGEM = 'https://pagro.test';
 
 export interface Ambiente {
   env: Env;
@@ -40,7 +40,7 @@ export async function criarAmbiente(sobrescrever: Partial<Env> = {}): Promise<Am
     SMTP_PORT: String(smtp.porta),
     SMTP_USER: 'usuario-smtp',
     SMTP_PASS: 'senha-smtp',
-    SMTP_FROM: 'Fita <no-reply@fita.test>',
+    SMTP_FROM: 'Pagro <no-reply@pagro.test>',
     ...sobrescrever,
   } as unknown as Env;
   let contador = 0;
@@ -63,7 +63,7 @@ export async function criarAmbiente(sobrescrever: Partial<Env> = {}): Promise<Am
     async fechar() {
       await Promise.all([stripe.fechar(), mp.fechar(), smtp.fechar()]);
     },
-    async cadastrar(email = `loja${(contador += 1)}@fita.test`) {
+    async cadastrar(email = `loja${(contador += 1)}@pagro.test`) {
       const res = await req('/api/auth/cadastro', {
         method: 'POST',
         body: JSON.stringify({ nomeLoja: 'Loja de teste', email, senha: 'senha-de-teste-1' }),

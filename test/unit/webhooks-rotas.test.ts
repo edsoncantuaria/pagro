@@ -105,7 +105,7 @@ describe('webhook Stripe', () => {
     expect(linhas.n).toBe(1);
   });
 
-  it('ignora evento de objeto que não pertence a nenhuma cobrança da Fita', async () => {
+  it('ignora evento de objeto que não pertence a nenhuma cobrança da Pagro', async () => {
     const body = evento('cs_alheio', 'prc_inexistente', 'evt_alheio');
     const res = await amb.req('/webhooks/stripe', {
       method: 'POST',

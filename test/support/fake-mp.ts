@@ -20,7 +20,7 @@ export interface MpFake extends ServidorFake {
 }
 
 export function pixValido(seed: string): string {
-  const base = `00020126330014br.gov.bcb.pix0111${seed.padEnd(11, '0').slice(0, 11)}5204000053039865802BR5909Fita Test6009SAO PAULO6304`;
+  const base = `00020126330014br.gov.bcb.pix0111${seed.padEnd(11, '0').slice(0, 11)}5204000053039865802BR5909PagroTest6009SAO PAULO6304`;
   return `${base}${crc16Ccitt(base)}`;
 }
 

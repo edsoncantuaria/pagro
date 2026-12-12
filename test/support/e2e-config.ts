@@ -7,6 +7,6 @@ export const E2E = {
   smtpPorta: 48793,
   stripeWebhook: 'whsec_e2e_descartavel',
   mpWebhook: 'mp_e2e_descartavel',
-  seedEmail: 'e2e@fita.test',
+  seedEmail: 'e2e@pagro.test',
   seedSenha: 'senha-e2e-descartavel',
 } as const;
