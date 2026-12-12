@@ -114,6 +114,7 @@ export function renderAppShell(opts: AppShellOptions): string {
 ${opts.extraModals ?? ''}
 
 ${bootstrap}
+<script src="/js/ui-select.js"></script>
 <script src="/js/pagro.js"></script>
 ${scriptTags}
 </body>

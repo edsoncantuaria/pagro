@@ -110,6 +110,25 @@
     });
     var formProduto = $('#form-produto');
     if (formProduto) {
+      var fotoProduto = null;
+      var fotoInput = $('#pr-foto');
+      if (fotoInput) fotoInput.addEventListener('change', function () {
+        var file = fotoInput.files && fotoInput.files[0];
+        if (!file) return;
+        var img = new Image();
+        img.onload = function () {
+          var scale = Math.min(1, 640 / Math.max(img.width, img.height));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          fotoProduto = canvas.toDataURL('image/jpeg', 0.82);
+          var preview = $('#pr-foto-preview');
+          preview.src = fotoProduto; preview.hidden = false;
+          $('#pr-foto-nome').textContent = file.name;
+          URL.revokeObjectURL(img.src);
+        };
+        img.src = URL.createObjectURL(file);
+      });
       formProduto.addEventListener('submit', function (e) {
         e.preventDefault();
         postJson('/api/produtos', {
@@ -117,6 +136,7 @@
           descricao: $('#pr-desc').value,
           precoCentavos: Math.round(parseFloat(String($('#pr-preco').value).replace(',', '.')) * 100),
           ciclo: $('#pr-ciclo').value,
+          imagem: fotoProduto,
         }).then(function (r) {
           window.pagroToast(r.mensagem || r.erro || 'Não foi possível salvar.', r.ok);
           if (r.ok) window.location.reload();

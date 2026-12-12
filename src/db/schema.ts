@@ -36,6 +36,7 @@ export const produtos = sqliteTable('produtos', {
   ciclo: text('ciclo').notNull(),
   assinantesQtd: integer('assinantes_qtd').notNull().default(0),
   destaque: integer('destaque').notNull().default(0),
+  imagem: text('imagem'),
   criadoEm: text('criado_em').notNull(),
 });
 
