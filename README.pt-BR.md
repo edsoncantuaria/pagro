@@ -24,7 +24,7 @@ A **Pagro** é um app de cobrança full-stack em **Cloudflare Workers + D1 + Hon
 
 O dinheiro só se move pelas APIs reais dos provedores. Um pagamento só vira `paga` depois de um **webhook assinado** ou depois que a Pagro **consulta o provedor** e ele confirma. Dados de cartão nunca passam pela Pagro: o cartão é pago no checkout hospedado do provedor.
 
-A interface usa campo ocre com fita de papel creme serrilhada, fontes `Archivo` + `Spline Sans Mono` auto-hospedadas e zero CDN em runtime. Os estados de pagamento são sempre ícone + rótulo: **pago** (carimbo verde), **pendente** (carimbo ocre vazado) e **falhou** (carimbo vermelho riscado).
+A interface usa campo ocre com folha de recibo creme serrilhada, fontes `Archivo` + `Spline Sans Mono` auto-hospedadas e zero CDN em runtime. Os estados de pagamento são sempre ícone + rótulo: **pago** (carimbo verde), **pendente** (carimbo ocre vazado) e **falhou** (carimbo vermelho riscado).
 
 ## Reaproveitando como base
 
