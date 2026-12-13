@@ -1,6 +1,6 @@
 import { formatBrlCentavos } from '../billing/money';
 import type { LojistaContext } from '../types';
-import { esc, renderAppShell } from './layout';
+import { esc, renderAppShell, renderOverflowMenu } from './layout';
 
 export interface ProdutoViewItem {
   id: string;
@@ -36,11 +36,11 @@ export function renderPlanosPage(
     .map((p) => {
       const recorrente = p.ciclo !== 'único';
       const cta = recorrente
-        ? `<button type="button" class="btn btn-primary btn-block" data-plano="${esc(p.id)}">Assinar ${esc(formatBrlCentavos(p.precoCentavos))}/${esc(p.ciclo)}</button>`
-        : `<a href="/checkout?produto=${encodeURIComponent(p.slug)}" class="btn btn-ghost btn-block">Vender por ${esc(formatBrlCentavos(p.precoCentavos))}</a>`;
+        ? `<button type="button" class="btn btn-dark btn-block" data-plano="${esc(p.id)}">Assinar ${esc(formatBrlCentavos(p.precoCentavos))}/${esc(p.ciclo)}</button>`
+        : `<a href="/checkout?produto=${encodeURIComponent(p.slug)}" class="btn btn-ghost btn-block">Cobrar ${esc(formatBrlCentavos(p.precoCentavos))}</a>`;
       return (
         `<article class="card">${p.imagem ? `<img class="produto-foto" src="${esc(p.imagem)}" alt="Foto de ${esc(p.nome)}">` : ''}<div class="flex-between"><h3>${esc(p.nome)}</h3>${p.destaque ? '<span class="chip">Destaque</span>' : ''}</div>` +
-        `<p class="kpi-value mt8">${esc(formatBrlCentavos(p.precoCentavos))}<span class="small muted" style="font-weight:600"> /${esc(p.ciclo)}</span></p>` +
+        `<p class="kpi-value mt8">${esc(formatBrlCentavos(p.precoCentavos))}<span class="small muted" style="font-weight:500"> /${esc(p.ciclo)}</span></p>` +
         `<p class="muted mt8" style="font-size:var(--t-1)">${esc(p.descricao)}</p>` +
         `<p class="small muted mt16">${recorrente ? `${ativas(p.id)} assinantes ativos` : 'Compra única · sem mensalidade'}</p>` +
         `<div class="mt16">${cta}</div></article>`
@@ -84,40 +84,61 @@ export function renderPlanosPage(
     .join('');
   const emAtraso = assinaturasLista.filter((a) => a.status === 'atraso').length;
   const totalAtivas = assinaturasLista.filter((a) => a.status === 'ativa').length;
+  const mrr = assinaturasLista
+    .filter((a) => a.status === 'ativa')
+    .reduce((acc, a) => acc + a.precoCentavos, 0);
 
-  const content = `
-    <div class="grid grid-3" id="planos-grid">${planosCards || '<p class="muted">Nenhum produto cadastrado ainda. Use o formulário abaixo.</p>'}</div>
+  const produtosSection =
+    produtosLista.length === 0
+      ? `<section class="card empty-state" id="planos-vazio">
+          <div>
+            <h3>Nenhum produto cadastrado</h3>
+            <p>Cadastre um produto de compra única ou plano mensal para começar a cobrar no checkout.</p>
+          </div>
+          <button type="button" class="btn btn-primary" data-open-produto>Novo produto</button>
+        </section>`
+      : `<div class="grid grid-3" id="planos-grid">${planosCards}</div>`;
 
-    <section class="card mt16">
-      <div class="card-head"><h3>Novo produto</h3></div>
-      <form id="form-produto">
-        <div class="input-row">
-          <div class="field"><label for="pr-nome">Nome</label><input id="pr-nome" required maxlength="80"></div>
-          <div class="field"><label for="pr-preco">Preço (R$)</label><input id="pr-preco" type="number" step="0.01" min="0.5" required></div>
-        </div>
-        <div class="input-row">
-          <div class="field"><label for="pr-desc">Descrição</label><input id="pr-desc" maxlength="200"></div>
-          <div class="field"><label for="pr-ciclo">Cobrança</label><select id="pr-ciclo"><option value="único">Compra única</option><option value="mês">Assinatura mensal</option></select></div>
-        </div>
-        <div class="field"><span class="field-label" id="pr-foto-label">Foto do produto</span>
-          <div class="foto-campo"><img id="pr-foto-preview" class="produto-foto-preview" alt="" hidden>
-          <label class="btn btn-ghost btn-sm" for="pr-foto">Escolher foto</label>
-          <span class="hint" id="pr-foto-nome">PNG, JPEG ou WebP; reduzimos antes de salvar.</span></div>
-          <input id="pr-foto" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-labelledby="pr-foto-label"></div>
-        <button type="submit" class="btn btn-dark">Cadastrar produto</button>
-      </form>
-    </section>
+  const assinantesSection =
+    assinaturasLista.length > 0
+      ? `<section class="card mt16">
+          <div class="card-head"><h3>Assinantes</h3><span class="chip">${totalAtivas} ativos · ${emAtraso} em atraso</span></div>
+          <div class="table-wrap"><table class="t-stack">
+            <thead><tr><th>Assinante</th><th>Desde</th><th>Próxima cobrança</th><th>Status</th><th class="num">Mensalidade</th><th></th></tr></thead>
+            <tbody id="assinantes-body">${assinantesRows}</tbody>
+          </table></div>
+          <p class="small muted mt16">Assinatura em atraso: a Stripe retenta pelas regras da sua conta; “Tentar de novo” força uma nova tentativa agora.</p>
+        </section>`
+      : '';
 
-    <section class="card mt16">
-      <div class="card-head"><h3>Assinantes</h3><span class="chip">${totalAtivas} ativos · ${emAtraso} em atraso</span></div>
-      <div class="table-wrap"><table class="t-stack">
-        <thead><tr><th>Assinante</th><th>Desde</th><th>Próxima cobrança</th><th>Status</th><th class="num">Mensalidade</th><th></th></tr></thead>
-        <tbody id="assinantes-body">${assinantesRows || '<tr><td colspan="6" class="center muted" style="padding:28px">Nenhum assinante ainda.</td></tr>'}</tbody>
-      </table></div>
-      <p class="small muted mt16">Assinatura em atraso: a Stripe tenta a cobrança de novo pelas regras de retentativa da sua conta; “Tentar de novo” força uma nova tentativa agora.</p>
-    </section>`;
+  const content = `${produtosSection}${assinantesSection}`;
 
   const extraModals = `
+    <div class="modal-backdrop" id="modal-produto" role="dialog" aria-modal="true" aria-labelledby="mp-t">
+      <div class="modal">
+        <h3 id="mp-t">Novo produto</h3>
+        <form id="form-produto">
+          <div class="input-row">
+            <div class="field"><label for="pr-nome">Nome</label><input id="pr-nome" required maxlength="80"></div>
+            <div class="field"><label for="pr-preco">Preço (R$)</label><input id="pr-preco" type="number" step="0.01" min="0.5" required></div>
+          </div>
+          <div class="input-row">
+            <div class="field"><label for="pr-desc">Descrição</label><input id="pr-desc" maxlength="200"></div>
+            <div class="field"><label for="pr-ciclo">Cobrança</label><select id="pr-ciclo"><option value="único">Compra única</option><option value="mês">Assinatura mensal</option></select></div>
+          </div>
+          <div class="field"><span class="field-label" id="pr-foto-label">Foto do produto</span>
+            <div class="foto-campo"><img id="pr-foto-preview" class="produto-foto-preview" alt="" hidden>
+            <label class="btn btn-ghost btn-sm" for="pr-foto">Escolher foto</label>
+            <span class="hint" id="pr-foto-nome">PNG, JPEG ou WebP; reduzimos antes de salvar.</span></div>
+            <input id="pr-foto" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-labelledby="pr-foto-label"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Cadastrar produto</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div class="modal-backdrop" id="modal-assinar" role="dialog" aria-modal="true" aria-labelledby="ma-t">
       <div class="modal">
         <h3 id="ma-t">Nova assinatura</h3>
@@ -131,14 +152,18 @@ export function renderPlanosPage(
       </div>
     </div>`;
 
+  const topbarExtra =
+    `<button type="button" class="btn btn-primary" id="btn-novo-produto" data-open-produto>Novo produto</button>` +
+    renderOverflowMenu([{ label: 'Nova cobrança', href: '/checkout' }]);
+
   return renderAppShell({
     title: 'Produtos e planos',
     active: 'planos',
     nomeLoja: lojista.nomeLoja,
     ambiente: lojista.ambiente,
-    sidebarNote: 'Produtos cobrados pela Stripe e pelo Mercado Pago.',
     topbarTitle: 'Produtos e planos',
-    topbarSub: `${totalAtivas} assinantes ativos · MRR de ${esc(formatBrlCentavos(assinaturasLista.filter((a) => a.status === 'ativa').reduce((acc, a) => acc + a.precoCentavos, 0)))}.`,
+    topbarSub: `${produtosLista.length} item(ns) · ${totalAtivas} assinantes ativos · MRR de ${esc(formatBrlCentavos(mrr))}.`,
+    topbarExtra,
     content,
     extraModals,
     bootstrapJson: JSON.stringify({ page: 'planos' }),
