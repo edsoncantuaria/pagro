@@ -28,7 +28,7 @@ async function main(): Promise<void> {
 
   const statements = [
     `DELETE FROM lojistas WHERE email = ${sqlStr(email)};`,
-    `INSERT INTO lojistas (id, nome_loja, email, senha_hash, taxas_json, criado_em) VALUES (${sqlStr(lojistaId)}, 'Minha loja', ${sqlStr(email)}, ${sqlStr(senhaHash)}, ${sqlStr(JSON.stringify(defaultTaxas))}, ${sqlStr(now)});`,
+    `INSERT INTO lojistas (id, nome_loja, email, senha_hash, taxas_json, criado_em) VALUES (${sqlStr(lojistaId)}, 'Loja demo', ${sqlStr(email)}, ${sqlStr(senhaHash)}, ${sqlStr(JSON.stringify(defaultTaxas))}, ${sqlStr(now)});`,
     ...seedData.produtos.map(
       (p) =>
         `INSERT INTO produtos (id, lojista_id, slug, nome, descricao, preco_centavos, ciclo, destaque, criado_em) VALUES (${sqlStr(`prd_${randomUUID().slice(0, 8)}`)}, ${sqlStr(lojistaId)}, ${sqlStr(p.slug)}, ${sqlStr(p.nome)}, ${sqlStr(p.desc)}, ${p.preco}, ${sqlStr(p.ciclo)}, ${p.destaque}, ${sqlStr(now)});`,
