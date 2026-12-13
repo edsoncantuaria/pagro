@@ -25,12 +25,36 @@ export type ActiveNav =
   | 'webhooks'
   | 'configuracoes';
 
+export interface OverflowMenuItem {
+  label: string;
+  href?: string;
+  id?: string;
+  attrs?: string;
+  danger?: boolean;
+}
+
+export function renderOverflowMenu(items: OverflowMenuItem[], ariaLabel = 'Mais ações'): string {
+  if (items.length === 0) return '';
+  const body = items
+    .map((item) => {
+      const cls = `ui-menu-item${item.danger ? ' danger' : ''}`;
+      const idAttr = item.id ? ` id="${esc(item.id)}"` : '';
+      const extra = item.attrs ? ` ${item.attrs}` : '';
+      if (item.href) {
+        return `<a role="menuitem" class="${cls}" href="${esc(item.href)}"${idAttr}${extra}>${esc(item.label)}</a>`;
+      }
+      return `<button type="button" role="menuitem" class="${cls}"${idAttr}${extra}>${esc(item.label)}</button>`;
+    })
+    .join('');
+  return `<div class="ui-menu"><button type="button" class="btn btn-ghost ui-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(ariaLabel)}">…</button><div class="ui-menu-list" role="menu" hidden>${body}</div></div>`;
+}
+
 export interface AppShellOptions {
   title: string;
   active: ActiveNav;
   nomeLoja: string;
   ambiente: { rotulo: string; tom: 'ok' | 'warn' | 'bad' };
-  sidebarNote: string;
+  sidebarNote?: string;
   topbarTitle: string;
   topbarSub: string;
   topbarExtra?: string;
@@ -63,7 +87,15 @@ export function renderAppShell(opts: AppShellOptions): string {
       )
       .join('');
 
-  const authFooterLink = `<button type="button" class="btn btn-ghost btn-sm btn-block mt8" id="btn-sair">Sair</button>`;
+  const authFooterLink = `<button type="button" class="btn btn-ghost btn-sm btn-block" id="btn-sair">Sair</button>`;
+  const envBadge =
+    opts.ambiente.tom !== 'bad'
+      ? `<div class="env-pill"><span class="status-dot ${opts.ambiente.tom}" aria-hidden="true"></span><span>${esc(opts.ambiente.rotulo)}</span></div>`
+      : '';
+  const actionBanner =
+    opts.ambiente.tom === 'bad' && opts.active !== 'configuracoes'
+      ? `<div class="action-banner" role="status" data-banner="sem-provedor"><div class="action-banner-body"><span class="status-dot bad" aria-hidden="true"></span><div><strong>Nenhum provedor configurado.</strong> <span class="muted">Defina as chaves da Stripe ou do Mercado Pago para receber cobranças.</span></div></div><a href="/configuracoes" class="btn btn-ghost btn-sm">Configurar provedores →</a></div>`
+      : '';
 
   const scriptTags = (opts.scripts ?? []).map((s) => `<script src="${s}"></script>`).join('\n');
 
@@ -90,8 +122,7 @@ export function renderAppShell(opts: AppShellOptions): string {
     <p class="nav-sec">Fechamento</p>
     ${renderNav(NAV_FECHAMENTO)}
     <div class="sidebar-foot">
-      <span class="tag tag-${opts.ambiente.tom}">${esc(opts.ambiente.rotulo)}</span>
-      <p class="mt8">${esc(opts.sidebarNote)}</p>
+      ${envBadge}
       ${authFooterLink}
     </div>
   </aside>
@@ -102,11 +133,12 @@ export function renderAppShell(opts: AppShellOptions): string {
         <h1>${esc(opts.topbarTitle)}</h1>
         <p class="page-sub" id="page-sub">${opts.topbarSub}</p>
       </div>
-      <div class="flex flex-wrap">
+      <div class="topbar-actions">
         ${opts.topbarExtra ?? ''}
       </div>
     </div>
 
+    ${actionBanner}
     ${opts.content}
   </main>
 </div>

@@ -39,7 +39,7 @@ export function renderConfiguracoesPage(
     <section class="card mt16">
       <div class="card-head">
         <h3>Webhooks</h3>
-        <a href="/webhooks" class="small" style="color:var(--pago)">Ver eventos →</a>
+        <a href="/webhooks" class="link-accent">Ver eventos →</a>
       </div>
       <p class="small muted mb16">Cadastre estas URLs no painel de cada provedor. As assinaturas são verificadas com os segredos acima; eventos sem assinatura válida são recusados.</p>
       <div class="field">
@@ -113,7 +113,6 @@ export function renderConfiguracoesPage(
     active: 'configuracoes',
     nomeLoja: lojista.nomeLoja,
     ambiente: lojista.ambiente,
-    sidebarNote: 'Integrações, webhooks e taxas da loja.',
     topbarTitle: 'Configurações',
     topbarSub: `Integrações, webhooks e taxas da ${esc(lojista.nomeLoja)}.`,
     content,

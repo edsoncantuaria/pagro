@@ -43,12 +43,15 @@ function renderVazio(lojista: LojistaContext): string {
     active: 'checkout',
     nomeLoja: lojista.nomeLoja,
     ambiente: lojista.ambiente,
-    sidebarNote: 'Cobranças reais pela Stripe e pelo Mercado Pago.',
     topbarTitle: 'Checkout',
-    topbarSub: 'Cadastre um produto de compra única para vender pelo terminal.',
-    content: `<section class="card"><div class="card-head"><h3>Nenhum produto cadastrado</h3></div>
-      <p class="muted">O checkout cobra o preço de um produto da sua loja. Cadastre o primeiro em Produtos e planos.</p>
-      <div class="mt16"><a href="/planos" class="btn btn-primary">Cadastrar produto <span class="arrow">→</span></a></div></section>`,
+    topbarSub: 'Cadastre um produto de compra única para cobrar pelo terminal.',
+    content: `<section class="card empty-state">
+      <div>
+        <h3>Nenhum produto cadastrado</h3>
+        <p>O checkout cobra o preço de um produto da sua loja. Cadastre o primeiro em Produtos e planos.</p>
+      </div>
+      <a href="/planos" class="btn btn-primary">Novo produto</a>
+    </section>`,
   });
 }
 
@@ -125,7 +128,7 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
                   <button type="button" class="btn btn-dark btn-sm" id="copiar-boleto">Copiar</button>
                 </div>
               </div>
-              <p class="small muted"><a href="#" id="boleto-link" target="_blank" rel="noopener" style="color:var(--pago);font-weight:700">Abrir o boleto para imprimir →</a> · vencimento <span id="boleto-venc"></span></p>
+              <p class="small muted"><a href="#" id="boleto-link" target="_blank" rel="noopener" class="link-accent">Abrir o boleto para imprimir →</a> · vencimento <span id="boleto-venc"></span></p>
             </div>
           </div>
 
@@ -175,7 +178,6 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
     active: 'checkout',
     nomeLoja: lojista.nomeLoja,
     ambiente: lojista.ambiente,
-    sidebarNote: 'Cobranças reais pela Stripe e pelo Mercado Pago.',
     topbarTitle: 'Checkout',
     topbarSub: porParcela
       ? `Cobrança da parcela ${modo.parcela.numero}/${modo.parcela.total} · ${esc(modo.fatura.clienteNome)}`
