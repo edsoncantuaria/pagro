@@ -76,7 +76,10 @@
       $$('.info.open').forEach(function (el) {
         el.classList.remove('open');
         var ob = el.querySelector(':scope > button');
-        if (ob) ob.setAttribute('aria-expanded', 'false');
+        if (ob) {
+          ob.setAttribute('aria-expanded', 'false');
+          ob.focus();
+        }
       });
       $$('.ui-menu').forEach(function (m) {
         var b = m.querySelector('.ui-menu-btn');
@@ -276,4 +279,94 @@
     var fechar = d.querySelector('[data-close-drawer]');
     if (fechar) fechar.focus();
   };
+
+  /* demonstração interativa na fita da landing */
+  (function () {
+    var demoLine = $('#demo-line');
+    if (!demoLine) return;
+    var METHODS = {
+      pix: {
+        titulo: 'Pix · QR e copia e cola',
+        detalhe: 'Mercado Pago · recebimento na hora · exemplo',
+        valor: 'R$ 190,00',
+        rota: 'POST /webhooks/mercadopago · x-signature HMAC',
+      },
+      boleto: {
+        titulo: 'Boleto · linha digitável',
+        detalhe: 'Mercado Pago · compensação bancária · exemplo',
+        valor: 'R$ 320,00',
+        rota: 'POST /webhooks/mercadopago · x-signature HMAC',
+      },
+      cartao: {
+        titulo: 'Cartão 3× sem juros',
+        detalhe: 'Stripe Checkout · 1–12× · exemplo',
+        valor: '3× R$ 80,00',
+        rota: 'POST /webhooks/stripe · Stripe-Signature HMAC',
+      },
+    };
+    var tituloEl = $('#demo-titulo');
+    var detalheEl = $('#demo-detalhe');
+    var valorEl = $('#demo-valor');
+    var stampEl = $('#demo-stamp');
+    var rotaEl = $('#demo-wh-route');
+    var triggerEl = $('#demo-wh-trigger');
+    var btns = $$('[data-demo-method]');
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function setPendente() {
+      demoLine.setAttribute('data-state', 'pendente');
+      if (stampEl) {
+        stampEl.className = 'bobina-stamp amber';
+        stampEl.textContent = 'Pendente';
+      }
+      if (triggerEl) {
+        triggerEl.setAttribute('data-state', 'pendente');
+        triggerEl.textContent = 'Confirmar webhook';
+      }
+    }
+
+    function setPago() {
+      demoLine.setAttribute('data-state', 'pago');
+      if (stampEl) {
+        stampEl.className = 'bobina-stamp';
+        stampEl.textContent = 'Pago';
+        if (!reduced) {
+          void stampEl.offsetWidth;
+          stampEl.classList.add('stamp-hit');
+        }
+      }
+      if (triggerEl) {
+        triggerEl.setAttribute('data-state', 'pago');
+        triggerEl.textContent = 'Reverter pendente';
+      }
+    }
+
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var key = b.getAttribute('data-demo-method');
+        var cfg = METHODS[key];
+        if (!cfg) return;
+        btns.forEach(function (other) {
+          var on = other === b;
+          other.classList.toggle('active', on);
+          other.setAttribute('aria-pressed', String(on));
+        });
+        if (tituloEl) tituloEl.textContent = cfg.titulo;
+        if (detalheEl) detalheEl.textContent = cfg.detalhe;
+        if (valorEl) valorEl.textContent = cfg.valor;
+        if (rotaEl) rotaEl.textContent = cfg.rota;
+        setPendente();
+      });
+    });
+
+    if (triggerEl) {
+      triggerEl.addEventListener('click', function () {
+        if (demoLine.getAttribute('data-state') === 'pendente') {
+          setPago();
+        } else {
+          setPendente();
+        }
+      });
+    }
+  })();
 })();

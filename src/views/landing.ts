@@ -1,125 +1,80 @@
 import { FAVICON } from './layout';
 
-const ROTA: Array<{ n: string; titulo: string; texto: string; onde: string }> = [
+const LINHAS_EXTRATO: Array<{
+  metodo: string;
+  detalhe: string;
+  valor: string;
+  estado: 'pago' | 'pendente' | 'falhou';
+  rotuloEstado: string;
+}> = [
   {
-    n: '01',
-    titulo: 'Checkout',
-    texto:
-      'O preço vem do produto no banco. Cartão abre a página hospedada do provedor; Pix e boleto saem do Mercado Pago.',
-    onde: 'POST /api/checkout',
+    metodo: 'Cartão 3×',
+    detalhe: '1–12× sem juros · Stripe Checkout · exemplo',
+    valor: '3× R$ 80,00',
+    estado: 'pago',
+    rotuloEstado: 'Pago',
   },
   {
-    n: '02',
-    titulo: 'Provedor',
-    texto:
-      'Stripe cobra cartão e assinaturas. Mercado Pago gera Pix e boleto. Um adaptador por provedor, mesmo modelo por dentro.',
-    onde: 'src/billing/gateways/',
+    metodo: 'Parcial 50+50%',
+    detalhe: '50% agora + 50% em 30d · carnê · exemplo',
+    valor: 'R$ 120 / R$ 240',
+    estado: 'pendente',
+    rotuloEstado: 'Pendente',
   },
   {
-    n: '03',
-    titulo: 'Webhook assinado',
-    texto:
-      'Nada vira pago sem assinatura verificada (HMAC, comparação em tempo constante) ou consulta direta ao provedor.',
-    onde: 'POST /webhooks/stripe · /webhooks/mercadopago',
+    metodo: 'Assinatura',
+    detalhe: 'Plano mensal · pausa e retentativa · exemplo',
+    valor: 'R$ 79,00/mês',
+    estado: 'pago',
+    rotuloEstado: 'Pago',
   },
   {
-    n: '04',
-    titulo: 'Livro de parcelas',
-    texto:
-      'Cada parcela é uma cobrança real. Fatura e venda recalculam o status a partir delas, com idempotência por evento.',
-    onde: 'src/billing/ledger.ts',
-  },
-  {
-    n: '05',
-    titulo: 'Conciliação',
-    texto:
-      'Compara o que a base registrou com o extrato de cada provedor no mês. Divergência exige motivo e nunca sobrescreve valor.',
-    onde: 'src/conciliacao/',
+    metodo: 'Boleto',
+    detalhe: 'Linha digitável · Mercado Pago · vencido · exemplo',
+    valor: 'R$ 150,00',
+    estado: 'falhou',
+    rotuloEstado: 'Falhou',
   },
 ];
 
-const ENTREGA: Array<[string, string, string]> = [
-  [
-    'Checkout',
-    '/checkout',
-    'Cartão à vista, parcelado em 2–12× sem juros ou 50% agora + 50% em 30 dias; Pix com QR e copia e cola; boleto com linha digitável.',
-  ],
-  [
-    'Assinaturas',
-    '/planos',
-    'Planos mensais no Stripe Checkout: pausa, nova tentativa, reativação e cancelamento no fim do ciclo.',
-  ],
-  [
-    'Faturas e recibos',
-    '/faturas',
-    'Fatura numerada por venda, recibo em texto e exportação em CSV.',
-  ],
-  [
-    'Reembolsos',
-    '/reembolso',
-    'Total ou parcial, motivo obrigatório, distribuído pelas parcelas pagas via API do provedor.',
-  ],
-  [
-    'Conciliação',
-    '/conciliacao',
-    'Extrato do provedor contra o livro interno, CSV de conciliação e extrato contábil.',
-  ],
-  [
-    'Webhooks',
-    '/webhooks',
-    'Entregas com status HTTP, tentativas e reenvio manual dos eventos que falharam.',
-  ],
-  [
-    'Configurações',
-    '/configuracoes',
-    'Taxas por método, desconto do Pix e estado das integrações, sem expor segredo.',
-  ],
+const CONCILIACAO_LINHAS: Array<[string, string]> = [
+  ['Livro interno (parcelas baixadas · exemplo)', 'R$ 589,00'],
+  ['Extrato Stripe + Mercado Pago (exemplo)', 'R$ 589,00'],
+  ['Divergências abertas (exemplo)', '0'],
+  ['Exportação contábil', 'CSV · /conciliacao'],
 ];
 
-const ESTADOS: Array<[string, string, string]> = [
-  [
-    'stamp',
-    'Pago',
-    'O provedor confirmou, por webhook assinado ou por consulta direta. Só então a parcela baixa.',
-  ],
-  [
-    'stamp amber',
-    'Pendente',
-    'Pix gerado ou boleto emitido e ainda não compensado. Aparece como divergência na conciliação até compensar.',
-  ],
-  [
-    'stamp red',
-    'Falhou',
-    'Cobrança recusada ou vencida, ou entrega de webhook com erro (HTTP 500). O motivo fica registrado e a entrega pode ser reenviada.',
-  ],
-];
-
-const VARIAVEIS = `APP_URL=
-CARD_PROVIDER=            # stripe (padrão) ou mercadopago
+const VARIAVEIS_ENV = `APP_URL=
+CARD_PROVIDER=stripe
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 MP_ACCESS_TOKEN=
 MP_WEBHOOK_SECRET=
-SMTP_HOST=  SMTP_PORT=  SMTP_USER=  SMTP_PASS=  SMTP_FROM=`;
+SMTP_HOST= SMTP_PORT= SMTP_USER= SMTP_PASS= SMTP_FROM=`;
 
-function renderRota(): string {
-  return ROTA.map(
-    (e) =>
-      `<li class="rota-etapa"><span class="n">${e.n}</span><h3>${e.titulo}</h3><p>${e.texto}</p><code>${e.onde}</code></li>`,
-  ).join('');
+function renderLinhasExtrato(): string {
+  return LINHAS_EXTRATO.map((item) => {
+    const cls =
+      item.estado === 'pago'
+        ? 'bobina-stamp bobina-stamp-sm'
+        : item.estado === 'pendente'
+          ? 'bobina-stamp bobina-stamp-sm amber'
+          : 'bobina-stamp bobina-stamp-sm red';
+    return `<li class="fita-row">
+      <div class="fita-row-main">
+        <span class="fita-item"><strong>${item.metodo}</strong><small>${item.detalhe}</small></span>
+        <span class="fita-dots" aria-hidden="true"></span>
+        <span class="fita-val mono num">${item.valor}</span>
+      </div>
+      <span class="${cls}">${item.rotuloEstado}</span>
+    </li>`;
+  }).join('');
 }
 
-function renderEntrega(): string {
-  return ENTREGA.map(
-    ([nome, rota, texto]) =>
-      `<tr><td data-label="Módulo"><strong>${nome}</strong></td><td data-label="Rota" class="mono small">${rota}</td><td data-label="O que faz">${texto}</td></tr>`,
-  ).join('');
-}
-
-function renderEstados(): string {
-  return ESTADOS.map(
-    ([cls, nome, texto]) =>
-      `<div class="estado"><span class="${cls}">${nome}</span><p>${texto}</p></div>`,
+function renderConciliacaoLinhas(): string {
+  return CONCILIACAO_LINHAS.map(
+    ([label, val]) =>
+      `<div class="fita-kv"><span>${label}</span><span class="fita-dots" aria-hidden="true"></span><b class="mono num">${val}</b></div>`,
   ).join('');
 }
 
@@ -129,124 +84,185 @@ export function renderLandingPage(): string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pagro — Starter de pagamentos para Cloudflare Workers + D1</title>
-<meta name="description" content="Pagro é um starter reutilizável de pagamentos: Stripe (cartão e assinaturas) e Mercado Pago (Pix e boleto) com checkout, webhook assinado, faturas, reembolso e conciliação em Cloudflare Workers + D1.">
+<title>Pagro — Bobina de cobranças para Stripe + Mercado Pago</title>
+<meta name="description" content="Pagro unifica Stripe (cartão e assinaturas) e Mercado Pago (Pix e boleto) em Cloudflare Workers + D1: checkout, webhook assinado, faturas, reembolso e conciliação.">
 <link rel="icon" href="${FAVICON}">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Pagro — Starter de pagamentos">
-<meta property="og:description" content="Stripe e Mercado Pago numa base só, em Cloudflare Workers + D1: checkout, webhook assinado, faturas, reembolso e conciliação.">
+<meta property="og:title" content="Pagro — Starter de pagamentos Stripe + Mercado Pago">
+<meta property="og:description" content="Cobrança na fita, baixa no webhook assinado. Cartão 1–12×, parcial 50+50%, Pix, boleto, assinaturas e conciliação em Workers + D1.">
 <meta property="og:image" content="/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#B7791F">
 <link rel="stylesheet" href="/css/pagro.css">
 </head>
 <body class="landing">
-<header class="landing-head">
-  <div class="wrap">
-    <a href="/" class="flex" style="gap:12px" aria-label="Pagro, início">
+<header class="ocre-bar">
+  <div class="ocre-bar-inner">
+    <a href="/" class="ocre-brand" aria-label="Pagro, início">
       <span class="brand-mark">P</span>
-      <span><span class="brand-name">PAGRO</span><br><span class="brand-sub">Starter de pagamentos</span></span>
+      <span class="ocre-brand-name">PAGRO</span>
     </a>
-    <nav class="flex flex-wrap" style="gap:20px;font-size:13px">
-      <a href="#rota">Rota do pagamento</a>
-      <a href="#entrega">O que entrega</a>
-      <a href="#reaproveitar">Reaproveitar</a>
-      <a href="/login">Entrar</a>
-      <a href="/cadastro" class="btn btn-primary btn-sm">Criar conta</a>
-    </nav>
+    <a href="/login" class="ocre-login">Entrar</a>
   </div>
 </header>
 
-<main>
-  <section class="hero">
-    <div class="wrap">
-      <p class="eyebrow">Cloudflare Workers + D1 · Hono · Drizzle</p>
-      <h1>Stripe e Mercado Pago <em>numa base só.</em></h1>
-      <p class="lead">Um starter de pagamentos para você reaproveitar: checkout com cartão, Pix e boleto, assinaturas, faturas, reembolso, webhook assinado e conciliação. Clone, preencha as variáveis e siga a rota do pagamento.</p>
-      <div class="hero-cta">
-        <a href="/cadastro" class="btn btn-primary">Criar conta <span class="arrow">→</span></a>
-        <a href="#rota" class="btn btn-ghost">Ver a rota do pagamento</a>
-      </div>
-      <div class="hero-facts"><span>Cartão, Pix e boleto</span><span>Parcelas de 2 a 12×</span><span>Webhooks assinados</span><span>Conciliação em CSV</span></div>
-    </div>
-  </section>
+<div class="bobina-stage">
+  <aside class="ocre-index" aria-label="Índice da fita">
+    <p class="ocre-index-title">Na fita</p>
+    <nav>
+      <a href="#cobrancas" class="ocre-index-link">01 · Cobranças</a>
+      <a href="#webhooks" class="ocre-index-link">02 · Webhooks</a>
+      <a href="#conciliacao" class="ocre-index-link">03 · Conciliação</a>
+    </nav>
+    <p class="ocre-index-meta mono">Workers + D1<br>Stripe · MP</p>
+  </aside>
 
-  <section class="section" id="rota" style="padding-top:8px">
-    <div class="wrap">
-      <div class="card rota">
-        <div class="card-head"><h3>Rota do pagamento</h3></div>
-        <ol class="rota-lista">${renderRota()}</ol>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="entrega" style="padding-top:24px">
-    <div class="wrap">
-      <p class="eyebrow">O que a base entrega</p>
-      <h2 data-rev>Cada módulo tem rota, tela e teste.</h2>
-      <div class="card sheet mt24">
-        <div class="table-wrap">
-          <table class="t-stack">
-            <thead><tr><th>Módulo</th><th>Rota</th><th>O que faz</th></tr></thead>
-            <tbody>${renderEntrega()}</tbody>
-          </table>
+  <main class="fita-wrap">
+    <article class="fita" aria-label="Bobina de cobranças Pagro">
+      <header class="fita-head">
+        <div class="fita-store-meta mono">
+          <span>PAGRO · STARTER DE PAGAMENTOS</span>
+          <span>WORKERS + D1</span>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" style="padding-top:24px">
-    <div class="wrap">
-      <p class="eyebrow">Três estados, sempre com ícone e rótulo</p>
-      <h2 data-rev>Pago, pendente ou falhou.<br>Sem meio-termo escondido.</h2>
-      <div class="card estados mt24">${renderEstados()}</div>
-    </div>
-  </section>
-
-  <section class="section" id="reaproveitar" style="padding-top:24px">
-    <div class="wrap">
-      <p class="eyebrow">Como reaproveitar</p>
-      <h2 data-rev>Configuração por variáveis de ambiente.</h2>
-      <p class="sec-sub">As credenciais entram no Worker por variável (<code>.dev.vars</code> localmente, <code>wrangler secret put</code> em produção). Sem as variáveis de um provedor, o que depende dele responde 503 dizendo quais faltam; nada simula cobrança.</p>
-      <div class="split mt24">
-        <div class="card">
-          <div class="card-head"><h3>Variáveis</h3></div>
-          <pre class="json-box" style="margin-top:0">${VARIAVEIS}</pre>
+        <h1>Cobrança na fita.<br>Baixa no webhook.</h1>
+        <p class="fita-lead">Stripe e Mercado Pago numa base só: cartão, Pix, boleto e assinaturas com baixa exclusiva por evento assinado.</p>
+        <div class="fita-cta-row">
+          <a href="/cadastro" class="btn btn-primary fita-cta">Criar cobrança <span class="arrow" aria-hidden="true">→</span></a>
+          <span class="info info-down fita-info" id="info-stack">
+            <button type="button" aria-label="Detalhes técnicos e limites do starter" aria-expanded="false">i</button>
+            <div class="pop" role="dialog" aria-label="Variáveis e limites">
+              <strong>Configuração e limites</strong>
+              <p class="pop-note" style="border-top:0;padding-top:4px;margin-top:0">Sem as variáveis de um provedor, a rota responde 503 listando o que falta. Não é ERP, não emite NF-e/NFS-e e nunca guarda número de cartão.</p>
+              <pre class="fita-env mono">${VARIAVEIS_ENV}</pre>
+            </div>
+          </span>
         </div>
-        <div class="card">
-          <div class="card-head"><h3>Passos</h3></div>
-          <ol class="passos">
-            <li><code>npm ci</code> e copie <code>.dev.vars.example</code> para <code>.dev.vars</code>.</li>
-            <li><code>npx wrangler d1 create pagro-db</code> e cole o <code>database_id</code> em <code>wrangler.jsonc</code>.</li>
-            <li><code>npm run db:migrate:local</code>, depois <code>npm run dev</code>.</li>
-            <li>Ajuste taxas em <code>config/taxas.json</code>; cadastre produtos e planos em <code>/planos</code>.</li>
-            <li>Registre as duas URLs de webhook nos painéis dos provedores e confira <code>/health</code>.</li>
-          </ol>
-        </div>
-      </div>
-    </div>
-  </section>
+      </header>
 
-  <section class="section" style="padding-top:24px">
-    <div class="wrap">
-      <div class="card limites" id="limites">
-        <div class="card-head"><h3>Limites</h3></div>
-        <p>Não é ERP contábil, não emite nota fiscal (NF-e/NFS-e), não faz split de marketplace e nunca vê nem guarda número de cartão: o cartão é pago na página hospedada do provedor. Pix exige chave Pix cadastrada na conta Mercado Pago dona do token.</p>
-        <div class="hero-cta">
-          <a href="/cadastro" class="btn btn-primary">Criar conta <span class="arrow">→</span></a>
-          <a href="/login" class="btn btn-ghost">Entrar</a>
-        </div>
-      </div>
-    </div>
-  </section>
-</main>
+      <div class="fita-cut" aria-hidden="true"></div>
 
-<footer class="footer">
-  <div class="wrap">
-    <span><strong>PAGRO</strong> — starter de pagamentos · Stripe + Mercado Pago · licença MIT.</span>
+      <section class="fita-sec" id="cobrancas" aria-labelledby="t-cobrancas">
+        <div class="fita-sec-head">
+          <h2 id="t-cobrancas">01 · Cobranças</h2>
+          <span class="fita-badge mono">Exemplo interativo</span>
+        </div>
+        <p class="fita-sec-sub">Escolha um método para lançar uma linha pendente e confirme o webhook assinado.</p>
+
+        <div class="demo-controls" role="group" aria-label="Escolher método de cobrança de exemplo">
+          <button type="button" class="demo-btn active" data-demo-method="pix" aria-pressed="true" aria-label="Simular cobrança Pix de exemplo">Pix</button>
+          <button type="button" class="demo-btn" data-demo-method="boleto" aria-pressed="false" aria-label="Simular cobrança Boleto de exemplo">Boleto</button>
+          <button type="button" class="demo-btn" data-demo-method="cartao" aria-pressed="false" aria-label="Simular cobrança Cartão de exemplo">Cartão 3×</button>
+        </div>
+
+        <div class="demo-line" id="demo-line" data-state="pago" aria-live="polite">
+          <div class="demo-line-top">
+            <div class="fita-row-main">
+              <span class="fita-item">
+                <strong id="demo-titulo">Pix · QR e copia e cola</strong>
+                <small id="demo-detalhe">Mercado Pago · recebimento na hora · exemplo</small>
+              </span>
+              <span class="fita-dots" aria-hidden="true"></span>
+              <span class="fita-val mono num" id="demo-valor">R$ 190,00</span>
+            </div>
+            <div class="demo-stamp-slot">
+              <span class="bobina-stamp" id="demo-stamp">Pago</span>
+            </div>
+          </div>
+
+          <div class="demo-wh-bar">
+            <span class="demo-wh-route mono" id="demo-wh-route">POST /webhooks/mercadopago · x-signature HMAC</span>
+            <button type="button" class="demo-wh-btn" id="demo-wh-trigger" aria-label="Disparar confirmação por webhook assinado" data-state="pago">
+              Reverter pendente
+            </button>
+          </div>
+        </div>
+
+        <ul class="fita-list" aria-label="Fluxos reais suportados na base">
+          ${renderLinhasExtrato()}
+        </ul>
+      </section>
+
+      <div class="fita-cut" aria-hidden="true"></div>
+
+      <section class="fita-sec" id="webhooks" aria-labelledby="t-webhooks">
+        <div class="fita-sec-head">
+          <h2 id="t-webhooks">02 · Webhooks assinados</h2>
+          <span class="info info-down" id="info-wh">
+            <button type="button" aria-label="Como a assinatura do webhook é verificada" aria-expanded="false">i</button>
+            <div class="pop" role="dialog" aria-label="Verificação de webhook">
+              <strong>Assinatura e idempotência</strong>
+              <p class="pop-note" style="border-top:0;padding-top:4px;margin-top:0">Cada entrega valida HMAC em tempo constante (<code class="mono">Stripe-Signature</code> com janela de 5 min ou <code class="mono">x-signature</code> do Mercado Pago). Reenvios repetidos viram no-op no livro de parcelas.</p>
+            </div>
+          </span>
+        </div>
+        <p class="fita-sec-sub">A parcela só baixa com assinatura verificada ou consulta direta ao provedor.</p>
+
+        <div class="wh-endpoints mono">
+          <div class="fita-kv">
+            <span>Stripe (cartão · assinaturas)</span>
+            <span class="fita-dots" aria-hidden="true"></span>
+            <a href="/webhooks" class="wh-link">POST /webhooks/stripe</a>
+          </div>
+          <div class="fita-kv">
+            <span>Mercado Pago (Pix · boleto)</span>
+            <span class="fita-dots" aria-hidden="true"></span>
+            <a href="/webhooks" class="wh-link">POST /webhooks/mercadopago</a>
+          </div>
+        </div>
+
+        <div class="fita-estados" aria-label="Estados possíveis de uma cobrança">
+          <div class="fita-estado-item">
+            <span class="bobina-stamp bobina-stamp-sm">Pago</span>
+            <span>Confirmado por webhook assinado ou consulta ao provedor.</span>
+          </div>
+          <div class="fita-estado-item">
+            <span class="bobina-stamp bobina-stamp-sm amber">Pendente</span>
+            <span>Aguardando compensação; entra como aberto na conciliação.</span>
+          </div>
+          <div class="fita-estado-item">
+            <span class="bobina-stamp bobina-stamp-sm red">Falhou</span>
+            <span>Recusado, vencido ou entrega HTTP 500 com reenvio manual.</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="fita-cut" aria-hidden="true"></div>
+
+      <section class="fita-sec fita-conc" id="conciliacao" aria-labelledby="t-conciliacao">
+        <div class="fita-sec-head">
+          <h2 id="t-conciliacao">03 · Conciliação e extrato</h2>
+          <span class="fita-badge mono">Fechamento</span>
+        </div>
+        <p class="fita-sec-sub">Compara o livro de parcelas com o extrato mensal de cada provedor sem sobrescrever valores.</p>
+
+        <div class="fita-conc-rows">
+          ${renderConciliacaoLinhas()}
+        </div>
+
+        <div class="fita-total">
+          <span>TOTAL CONCILIADO (EXEMPLO)</span>
+          <span class="mono num">R$ 589,00</span>
+        </div>
+
+        <p class="fita-tear-label mono" aria-hidden="true">✂ · · · · · CORTE DA BOBINA · · · · · ✂</p>
+      </section>
+    </article>
+  </main>
+</div>
+
+<nav class="mobile-fita-bar" aria-label="Seções da fita">
+  <a href="#cobrancas">Cobranças</a>
+  <a href="#webhooks">Webhooks</a>
+  <a href="#conciliacao">Conciliação</a>
+</nav>
+
+<footer class="ocre-footer">
+  <div class="ocre-footer-inner">
+    <span><strong>PAGRO</strong> · Stripe + Mercado Pago · Licença MIT</span>
     <span class="mono">Cloudflare Workers + D1</span>
   </div>
 </footer>
+
 <script src="/js/ui-select.js"></script>
 <script src="/js/pagro.js"></script>
 </body>

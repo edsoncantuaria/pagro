@@ -1,5 +1,5 @@
 export const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='5' width='3.5' height='22' fill='%237A4D0F'/%3E%3Ctext x='14' y='24' font-family='Arial,sans-serif' font-weight='600' font-size='20' fill='%231A1D21'%3EP%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23B7791F'/%3E%3Cpolygon points='5,4 27,4 27,25 23,28 19,25 16,28 13,25 9,28 5,25' fill='%23FBF3DF'/%3E%3Ctext x='10.5' y='21' font-family='Arial,sans-serif' font-weight='800' font-size='16' fill='%23241A08'%3EP%3C/text%3E%3C/svg%3E";
 
 export function esc(value: unknown): string {
   return String(value ?? '')
@@ -157,7 +157,7 @@ export function renderAppShell(opts: AppShellOptions): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(opts.title)} — Pagro</title>
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#B7791F">
 <link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="/css/pagro.css">
 </head>

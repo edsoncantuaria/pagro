@@ -7,11 +7,11 @@ function authShell(title: string, body: string): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)} — Pagro</title>
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#B7791F">
 <link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="/css/pagro.css">
 </head>
-<body>
+<body class="auth-body">
 <main class="auth-wrap">
   <div class="auth-card">
     <div class="center mb24">
@@ -137,11 +137,11 @@ export function render404Page(): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Papel rasgado — Pagro</title>
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#B7791F">
 <link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="/css/pagro.css">
 </head>
-<body>
+<body class="auth-body">
 <main class="wrap" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding-top:32px;padding-bottom:32px">
   <div class="receipt torn" style="max-width:420px;width:100%">
     <h4>Pagro — Recibo</h4>

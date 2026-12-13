@@ -1,6 +1,9 @@
 /* PAGRO — starter de pagamentos · campo ocre + fita de papel serrilhada */
 
-@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/Inter-Variable.woff2) format('woff2')}
+@font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(/fonts/archivo-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(/fonts/archivo-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Spline Sans Mono';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/spline-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Spline Sans Mono';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/spline-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 :root{
   --ocre:#7a4d0f; --accent:#7a4d0f; --deep:#2e1f08; --cream:#ffffff; --ink:#1a1d21; --ink-soft:#1a1d21;
@@ -19,8 +22,8 @@
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px; --s9:96px;
   --dur-fast:120ms; --dur-base:200ms; --dur-slow:320ms;
   --ease-out:cubic-bezier(.2,.8,.2,1); --ease-in:cubic-bezier(.5,0,.8,.3);
-  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --mono:ui-monospace,'SF Mono',Menlo,monospace;
+  --font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Spline Sans Mono',ui-monospace,'SF Mono',Menlo,monospace;
 }
 
 /* superfícies de papel: texto secundário com contraste AA sobre o creme */
@@ -846,3 +849,472 @@ body{background:var(--bg)}
 .receipt .stamp.red,.estado .stamp.red{border-color:var(--falhou);background:var(--falhou-wash);color:var(--falhou)}
 .receipt .stamp.estorno,.estado .stamp.estorno{border-color:var(--ink);background:var(--surface2);color:var(--ink)}
 .receipt .stamp.ghost,.estado .stamp.ghost{border:1.5px dashed var(--line-ui);background:transparent;color:var(--muted);transform:none}
+
+/* ==========================================================================
+   IDENTIDADE PAGRO — bobina de caixa sobre campo ocre #B7791F
+   Archivo (display/UI) + Spline Sans Mono (valores, IDs, webhook)
+   ========================================================================== */
+:root{
+  --ocre:#B7791F;
+  --accent:#B7791F;
+  --cream:#FBF3DF;
+  --cream-hi:#FFFAEA;
+  --ink:#241A08;
+  --ink-soft:#3A2A0C;
+  --line-tape:#B59A5E;
+  --pago:#14663D;
+  --pago-wash:rgba(20,102,61,.08);
+  --pend:#8A5A00;
+  --pend-wash:rgba(138,90,0,.08);
+  --falhou:#B3261E;
+  --falhou-wash:rgba(179,38,30,.07);
+  --blue:#2C52B4;
+}
+
+/* marca serrilhada compartilhada (landing, sidebar, auth) */
+.brand-mark{
+  width:28px;height:32px;
+  background:var(--cream);color:var(--ink);
+  font-family:var(--font);font-weight:800;font-size:15px;
+  border-left:0;padding:0 0 3px;
+  display:inline-flex;align-items:center;justify-content:center;
+  clip-path:polygon(0 0,100% 0,100% 82%,83% 100%,66% 82%,50% 100%,33% 82%,17% 100%,0 82%);
+  flex-shrink:0;
+}
+
+/* ---------- LANDING: bobina de caixa contínua sobre campo ocre ---------- */
+body.landing{
+  background:var(--ocre);
+  color:var(--ink);
+  font-family:var(--font);
+  min-height:100vh;
+}
+body.landing :focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:0}
+
+.ocre-bar{
+  background:var(--ocre);
+  padding:8px 24px 4px;
+}
+.ocre-bar-inner{
+  max-width:1160px;margin:0 auto;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+}
+.ocre-brand{
+  display:inline-flex;align-items:center;gap:10px;
+  min-height:44px;color:var(--ink);
+}
+.ocre-brand-name{
+  font-weight:800;font-size:15px;letter-spacing:.08em;color:var(--ink);
+}
+.ocre-login{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:0 12px;
+  font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink);text-decoration:underline;text-underline-offset:4px;
+}
+.ocre-login:hover{background:rgba(36,26,8,.1)}
+
+.bobina-stage{
+  max-width:1160px;margin:0 auto;
+  padding:8px 24px 56px;
+  display:grid;
+  grid-template-columns:180px minmax(0,720px) 180px;
+  gap:24px;
+  align-items:start;
+}
+
+/* índice lateral mínimo sobre o ocre */
+.ocre-index{
+  position:sticky;top:24px;
+  padding-top:16px;
+  color:var(--ink);
+}
+.ocre-index-title{
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);padding-bottom:8px;margin-bottom:8px;
+  border-bottom:1.5px solid rgba(36,26,8,.45);
+}
+.ocre-index nav{display:flex;flex-direction:column;gap:2px}
+.ocre-index-link{
+  display:flex;align-items:center;min-height:38px;padding:0 6px;
+  font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.04em;
+  color:var(--ink);border-left:2px solid transparent;
+  transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out);
+}
+.ocre-index-link:hover,.ocre-index-link:focus-visible{
+  background:rgba(36,26,8,.1);border-left-color:var(--ink);
+}
+.ocre-index-meta{
+  margin-top:20px;padding-top:12px;
+  border-top:1px dashed rgba(36,26,8,.45);
+  font-size:11px;line-height:1.6;color:var(--ink);
+}
+
+/* fita contínua de papel creme com serrilha e raio 0 */
+.fita-wrap{min-width:0}
+.fita{
+  position:relative;
+  background:var(--cream) repeating-linear-gradient(0deg,transparent 0 27px,rgba(36,26,8,.025) 27px 28px);
+  color:var(--ink);
+  border-radius:0;
+  padding:26px 40px 28px;
+  margin-block:10px;
+  box-shadow:0 8px 0 rgba(36,26,8,.22);
+}
+.fita::before,.fita::after{
+  content:"";position:absolute;left:0;right:0;height:10px;pointer-events:none;
+}
+.fita::before{
+  bottom:100%;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpolygon points='0,10 8,0 16,10' fill='%23FBF3DF'/%3E%3C/svg%3E") left bottom/16px 10px repeat-x;
+}
+.fita::after{
+  top:100%;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpolygon points='0,0 8,10 16,0' fill='%23FBF3DF'/%3E%3C/svg%3E") left top/16px 10px repeat-x;
+}
+
+.fita-store-meta{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:#5C4A28;padding-bottom:10px;margin-bottom:18px;
+  border-bottom:2px solid var(--ink);
+}
+.fita-head h1{
+  font-family:var(--font);
+  font-size:clamp(2rem,4vw,2.85rem);
+  font-weight:800;line-height:1.02;letter-spacing:-.025em;
+  color:var(--ink);margin:0 0 10px;
+}
+.fita-lead{
+  font-size:14.5px;line-height:1.45;color:#4A3818;max-width:56ch;
+}
+.fita-cta-row{
+  display:flex;align-items:center;gap:12px;margin-top:18px;
+}
+.fita-cta{
+  background:var(--ink);color:var(--cream-hi);border:2px solid var(--ink);
+  border-radius:0;min-height:44px;padding:0 22px;
+  font-size:14px;font-weight:700;letter-spacing:.01em;
+}
+.fita-cta:hover{background:var(--pago);border-color:var(--pago);color:var(--cream-hi)}
+
+.fita-info>button{
+  width:28px;height:28px;border-radius:0;
+  border:1.5px solid var(--line-tape);background:var(--cream-hi);color:var(--ink);
+  font-family:var(--mono);font-size:12px;font-weight:700;
+}
+.fita-info>button:hover,.fita-info.open>button{border-color:var(--ink);color:var(--ink)}
+body.landing .info .pop{
+  background:var(--cream-hi);border:1.5px solid var(--ink);border-radius:0;
+  color:var(--ink);box-shadow:0 6px 0 rgba(36,26,8,.18);
+  width:min(320px,calc(100vw - 48px));
+}
+body.landing .info .pop::after{background:var(--cream-hi);border-color:var(--ink)}
+.fita-env{
+  margin-top:8px;padding:8px 10px;
+  background:var(--cream);border:1px dashed var(--line-tape);
+  font-size:10.5px;line-height:1.5;color:var(--ink);
+  white-space:pre-wrap;word-break:break-word;
+}
+
+/* picote divisor entre trechos da fita */
+.fita-cut{
+  position:relative;
+  border-top:1.5px dashed var(--line-tape);
+  margin:24px -40px;
+}
+.fita-cut::before,.fita-cut::after{
+  content:"";position:absolute;top:-7px;width:12px;height:12px;
+  background:var(--ocre);border-radius:50%;
+}
+.fita-cut::before{left:-6px}
+.fita-cut::after{right:-6px}
+
+.fita-sec-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-bottom:4px;
+}
+.fita-sec-head h2{
+  font-family:var(--mono);font-size:12px;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--ink);
+}
+.fita-badge{
+  font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:#5C4A28;border:1px solid var(--line-tape);padding:2px 8px;background:var(--cream-hi);
+}
+.fita-sec-sub{
+  font-size:13px;color:#5C4A28;margin-bottom:14px;
+}
+
+/* controles da demonstração interativa */
+.demo-controls{
+  display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;
+}
+.demo-btn{
+  min-height:44px;padding:0 16px;
+  border:1.5px solid var(--ink);border-radius:0;
+  background:var(--cream-hi);color:var(--ink);
+  font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out);
+}
+.demo-btn:hover{background:#F1E3BE}
+.demo-btn.active{background:var(--ink);color:var(--cream-hi)}
+
+.demo-line{
+  background:var(--cream-hi);
+  border:1.5px solid var(--line-tape);
+  padding:14px 16px;
+  margin-bottom:12px;
+}
+.demo-line-top{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+}
+.demo-stamp-slot{flex-shrink:0}
+.demo-wh-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-top:12px;padding-top:10px;border-top:1px dashed var(--line-tape);
+}
+.demo-wh-route{
+  font-size:11.5px;font-weight:600;color:var(--blue);word-break:break-word;
+}
+.demo-wh-btn{
+  min-height:38px;padding:0 14px;
+  border:1.5px solid var(--blue);border-radius:0;
+  background:var(--blue);color:var(--cream-hi);
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out);
+}
+.demo-wh-btn:hover{background:#1F3E8E;border-color:#1F3E8E}
+.demo-wh-btn[data-state="pago"]{
+  background:transparent;color:var(--ink);border-color:var(--line-tape);
+}
+.demo-wh-btn[data-state="pago"]:hover{
+  background:var(--cream);border-color:var(--ink);
+}
+
+/* linhas de extrato com pontilhado (dotted leaders) */
+.fita-list{list-style:none;display:flex;flex-direction:column}
+.fita-row{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:10px 0;border-bottom:1px dashed #D8C690;
+}
+.fita-row:last-child{border-bottom:0}
+.fita-row-main{
+  display:flex;align-items:baseline;gap:10px;flex:1;min-width:0;
+}
+.fita-item{min-width:0}
+.fita-item strong{display:block;font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.25}
+.fita-item small{display:block;font-family:var(--mono);font-size:11px;color:#5C4A28;line-height:1.35;margin-top:2px}
+.fita-dots{
+  flex:1;min-width:14px;border-bottom:1.5px dotted var(--line-tape);transform:translateY(-3px);
+}
+.fita-val{font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+
+/* carimbo rotacionado com borda dupla + ícone + rótulo */
+.bobina-stamp{
+  display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--pago);
+  border:2px solid var(--pago);
+  outline:1px solid var(--pago);outline-offset:-5px;
+  border-radius:0;
+  padding:7px 14px;
+  background:var(--pago-wash);
+  transform:rotate(-4deg);
+  white-space:nowrap;flex-shrink:0;
+}
+.bobina-stamp::before{
+  content:"";width:1.05em;height:1.05em;flex-shrink:0;background:currentColor;
+  -webkit-mask:var(--ic-pago) center/contain no-repeat;mask:var(--ic-pago) center/contain no-repeat;
+}
+.bobina-stamp.amber{
+  color:var(--pend);border-color:var(--pend);outline-color:var(--pend);background:var(--pend-wash);
+}
+.bobina-stamp.amber::before{-webkit-mask-image:var(--ic-pend);mask-image:var(--ic-pend)}
+.bobina-stamp.red{
+  color:var(--falhou);border-color:var(--falhou);outline-color:var(--falhou);background:var(--falhou-wash);
+}
+.bobina-stamp.red::before{-webkit-mask-image:var(--ic-falhou);mask-image:var(--ic-falhou)}
+.bobina-stamp-sm{
+  font-size:10.5px;padding:5px 10px;outline-offset:-4px;
+}
+
+@keyframes bobina-stamp-hit{
+  0%{opacity:0;transform:rotate(-10deg) scale(1.26)}
+  70%{opacity:1;transform:rotate(-3deg) scale(.96)}
+  100%{opacity:1;transform:rotate(-4deg) scale(1)}
+}
+.bobina-stamp.stamp-hit{
+  animation:bobina-stamp-hit 240ms cubic-bezier(.2,.9,.3,1) both;
+}
+
+/* webhooks & conciliação na fita */
+.wh-endpoints{display:flex;flex-direction:column;gap:4px}
+.fita-kv{
+  display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:13px;color:var(--ink);
+}
+.wh-link{
+  color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;
+}
+.wh-link:hover{color:#1F3E8E}
+
+.fita-estados{
+  display:flex;flex-direction:column;gap:10px;
+  margin-top:14px;padding-top:14px;border-top:1px dashed #D8C690;
+}
+.fita-estado-item{
+  display:flex;align-items:center;gap:14px;font-size:13px;color:#4A3818;
+}
+.fita-estado-item .bobina-stamp-sm{min-width:116px;justify-content:center}
+
+.fita-total{
+  display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  margin-top:14px;padding:12px 0;
+  border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);
+  font-family:var(--mono);font-size:14px;font-weight:700;color:var(--ink);
+}
+.fita-tear-label{
+  text-align:center;font-size:11px;letter-spacing:.14em;color:#5C4A28;margin-top:20px;
+}
+
+.ocre-footer{
+  padding:16px 24px 36px;color:var(--ink);font-size:12px;
+}
+.ocre-footer-inner{
+  max-width:720px;margin:0 auto;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  border-top:1.5px solid rgba(36,26,8,.35);padding-top:14px;
+}
+
+.mobile-fita-bar{display:none}
+
+/* ---------- APP LOGADO: sidebar ocre com serrilha + carimbos de estado ---------- */
+.sidebar{
+  background:var(--ocre);color:var(--ink);
+  border-right:2px solid var(--ink);
+  position:sticky;top:0;height:100vh;
+}
+.sidebar::after{
+  display:block;content:"";position:absolute;right:-8px;top:0;bottom:0;width:8px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='14' viewBox='0 0 8 14'%3E%3Cpolygon points='0,0 8,7 0,14' fill='%23241A08'/%3E%3Cpolygon points='0,1.5 6.2,7 0,12.5' fill='%23B7791F'/%3E%3C/svg%3E") left top/8px 14px repeat-y;
+}
+.sidebar .brand{border-bottom:1.5px solid rgba(36,26,8,.35)}
+.sidebar .brand-name{color:var(--ink);font-weight:800;letter-spacing:.05em}
+.sidebar .brand-sub{color:#3A2A0C;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
+.sidebar .nav-sec{color:#3A2A0C;font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.12em}
+.sidebar .nav-item{color:var(--ink);border-radius:0;font-weight:600}
+.sidebar .nav-item:hover{background:rgba(36,26,8,.12);color:var(--ink)}
+.sidebar .nav-item.active{
+  background:var(--cream);color:var(--ink);font-weight:700;
+  box-shadow:inset 4px 0 0 var(--ink);
+}
+.sidebar .nav-item.active .ni{color:var(--ink)}
+.sidebar-foot{border-top:1.5px dashed rgba(36,26,8,.45);color:var(--ink)}
+.sidebar .env-pill{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:11px}
+.sidebar #btn-sair{
+  background:var(--cream);border-color:var(--ink);color:var(--ink);
+  border-radius:0;font-weight:700;
+}
+.sidebar #btn-sair:hover{background:var(--ink);color:var(--cream-hi)}
+
+/* selos e carimbos no app mantendo densidade das tabelas */
+.tag{
+  font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  border-radius:0;border:1.5px solid currentColor;background:var(--cream-hi);padding:2px 7px;
+}
+.tag-ok{color:var(--pago);background:var(--pago-wash)}
+.tag-warn{color:var(--pend);background:var(--pend-wash)}
+.tag-bad{color:var(--falhou);background:var(--falhou-wash)}
+.tag-info{color:var(--blue);background:rgba(44,82,180,.07)}
+
+.receipt .stamp,.estado .stamp{
+  border-radius:0;border:2px solid var(--pago);outline:1px solid var(--pago);outline-offset:-4px;
+  transform:rotate(-3deg);
+}
+.receipt .stamp.amber,.estado .stamp.amber{border-color:var(--pend);outline-color:var(--pend)}
+.receipt .stamp.red,.estado .stamp.red{border-color:var(--falhou);outline-color:var(--falhou)}
+.receipt .stamp.estorno,.estado .stamp.estorno{border-color:var(--ink);outline-color:var(--ink)}
+.receipt .stamp.ghost,.estado .stamp.ghost{border:1.5px dashed var(--line-ui);outline:none;background:transparent;color:var(--muted);transform:none}
+
+/* auth e 404 sobre o campo ocre com fita creme */
+body.auth-body{background:var(--ocre);color:var(--ink)}
+body.auth-body .auth-wrap{background:transparent}
+body.auth-body .brand-name{color:var(--ink);font-weight:800;letter-spacing:.06em}
+body.auth-body .brand-sub{color:#3A2A0C;font-family:var(--mono);font-size:11px}
+body.auth-body .card,body.auth-body .receipt{
+  background:var(--cream);border:0;border-radius:0;color:var(--ink);
+  box-shadow:0 6px 0 rgba(36,26,8,.22);margin-block:10px;position:relative;
+}
+body.auth-body .card::before,body.auth-body .receipt::before{
+  display:block;content:"";position:absolute;left:0;right:0;bottom:100%;height:8px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 14 8'%3E%3Cpolygon points='0,8 7,0 14,8' fill='%23FBF3DF'/%3E%3C/svg%3E") left bottom/14px 8px repeat-x;
+}
+body.auth-body .card::after,body.auth-body .receipt::after{
+  display:block;content:"";position:absolute;left:0;right:0;top:100%;height:8px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 14 8'%3E%3Cpolygon points='0,0 7,8 14,0' fill='%23FBF3DF'/%3E%3C/svg%3E") left top/14px 8px repeat-x;
+}
+body.auth-body .btn-primary{background:var(--ink);border-color:var(--ink);color:var(--cream-hi);border-radius:0}
+body.auth-body .btn-primary:hover{background:var(--pago);border-color:var(--pago)}
+
+/* ---------- MOBILE 390: outra composição (fita largura total + serrilha lateral + barra inferior) ---------- */
+@media (max-width:900px){
+  .ocre-bar{padding:8px 14px 6px}
+  .bobina-stage{
+    display:block;
+    padding:6px 10px 24px;
+  }
+  .ocre-index{display:none}
+  .fita{
+    padding:20px 18px 22px;
+    border-left:4px dotted var(--ocre);
+    border-right:4px dotted var(--ocre);
+  }
+  .fita-store-meta{font-size:10px;gap:6px;padding-bottom:8px;margin-bottom:14px}
+  .fita-info>button{min-width:44px;min-height:44px}
+  .fita-cut{margin:18px -18px}
+  .fita-cut::before,.fita-cut::after{display:none}
+  .fita-head h1{font-size:1.85rem}
+  .fita-cta{width:100%}
+  .fita-cta-row{flex-wrap:nowrap}
+  .demo-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .demo-btn{padding:0 8px;font-size:11px}
+  .demo-line{padding:12px}
+  .demo-line-top{flex-direction:column;align-items:flex-start;gap:10px}
+  .demo-line-top .fita-row-main{width:100%}
+  .demo-stamp-slot{align-self:flex-end}
+  .demo-wh-btn{width:100%;min-height:44px}
+  .fita-row{flex-direction:column;align-items:flex-start;gap:8px}
+  .fita-row-main{width:100%}
+  .fita-kv{flex-wrap:wrap;gap:4px 8px}
+  .fita-kv .fita-dots{display:none}
+  .fita-kv>b,.fita-kv>.wh-link{margin-left:auto}
+  .fita-estado-item{flex-direction:column;align-items:flex-start;gap:6px}
+  .mobile-fita-bar{
+    display:flex;position:fixed;bottom:0;left:0;right:0;z-index:60;
+    background:var(--ocre);border-top:2px solid var(--ink);
+  }
+  .mobile-fita-bar a{
+    flex:1;min-height:48px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--ink);border-right:1px solid rgba(36,26,8,.25);
+  }
+  .mobile-fita-bar a:last-child{border-right:0}
+  .mobile-fita-bar a:active{background:var(--cream)}
+  .ocre-footer{padding:12px 14px 72px}
+
+  /* app mobile bottom nav em ocre */
+  .sidebar{
+    position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;
+    background:var(--ocre);border-top:2px solid var(--ink);border-right:0;
+  }
+  .sidebar::after{display:none}
+  .sidebar .nav-item{color:var(--ink)}
+  .sidebar .nav-item.active{
+    background:var(--cream);color:var(--ink);box-shadow:inset 0 3px 0 var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion:reduce){
+  .bobina-stamp.stamp-hit{animation:none!important}
+}
