@@ -221,9 +221,9 @@ test.describe('pagamentos com provedores de teste', () => {
 
     await page.goto('/reembolso', { waitUntil: 'networkidle' });
     const fatura = await page
-      .locator('#sel-fatura option', { hasText: nome })
+      .locator('.field:has(#sel-fatura) [role="option"]', { hasText: nome })
       .first()
-      .getAttribute('value');
+      .getAttribute('data-value');
     await page.locator('.field:has(#sel-fatura) .ui-select-btn').click();
     await page.locator(`.ui-select-list [data-value="${fatura}"]`).click();
     await page.locator('.field:has(#sel-motivo) .ui-select-btn').click();
@@ -366,5 +366,67 @@ test.describe('fluxos clean UX', () => {
     await page.locator('#wh-body tr.wh-row').first().click();
     await expect(page.locator('#drawer-recibo')).toHaveClass(/open/);
     await expect(page.locator('#det-json')).toContainText('checkout.session.completed');
+  });
+
+  test('onda B2: zero selects nativos, drawer de extrato, popover de prazos, chip clicável e voz neutra', async ({
+    page,
+  }) => {
+    await entrar(page);
+
+    // dashboard: líquido no mês em linha discreta e resumo do extrato em drawer sob demanda
+    await page.goto('/dashboard', { waitUntil: 'networkidle' });
+    await expect(page.locator('#resumo-mes-linha')).toBeVisible();
+    await expect(page.locator('#saldo-liq')).toHaveCount(0);
+    await page.click('#btn-resumo-extrato');
+    await expect(page.locator('#drawer-recibo')).toHaveClass(/open/);
+    await expect(page.locator('#saldo-liq')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // faturas: sem topbarSub com contagens duplicadas e combobox próprio sem <select>
+    await page.goto('/faturas', { waitUntil: 'networkidle' });
+    await expect(page.locator('#page-sub')).toHaveCount(0);
+    await expect(page.locator('#faturas-total')).toBeVisible();
+    await expect(page.locator('select')).toHaveCount(0);
+    await expect(
+      page.locator('.toolbar-select:has(#faturas-status) [role="combobox"]'),
+    ).toBeVisible();
+
+    // checkout: voz neutra na aba Pix e combobox próprio de parcelas
+    await page.goto('/checkout?produto=produto-avulso', { waitUntil: 'networkidle' });
+    await expect(page.locator('select')).toHaveCount(0);
+    await expect(page.locator('.field:has(#parcelas) [role="combobox"]')).toBeVisible();
+    await page.click('.pay-tab[data-tab="pix"]');
+    await expect(page.locator('#panel-pix')).toContainText('recebimento na hora');
+    await expect(page.locator('#panel-pix')).not.toContainText(/\beu\b/i);
+
+    // conciliação: popover ⓘ no título, sem card Prazos de liberação, chip clicável de divergência
+    await page.goto('/conciliacao', { waitUntil: 'networkidle' });
+    await expect(page.locator('h3', { hasText: 'Prazos de liberação' })).toHaveCount(0);
+    await page.locator('#info-prazos > button').click();
+    await expect(page.locator('#info-prazos .pop')).toBeVisible();
+    await expect(page.locator('#info-prazos .pop')).toContainText('D+2 (2 dias úteis)');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#info-prazos .pop')).toBeHidden();
+
+    // sincroniza extrato nos fakes para exercitar linha discreta + chip clicável + combobox
+    await page.click('#btn-sincronizar');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#k-sistema')).toBeVisible();
+    await expect(page.locator('#k-extrato')).toBeVisible();
+    await expect(page.locator('select')).toHaveCount(0);
+    const chipDiv = page.locator('#kpi-filtrar-diverge');
+    await expect(chipDiv).toHaveAttribute('aria-pressed', 'false');
+    await chipDiv.click();
+    await expect(chipDiv).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#conc-filtros .filter-chip')).toContainText('Divergem');
+    await chipDiv.click();
+    await expect(chipDiv).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#conc-filtros .filter-chip')).toHaveCount(0);
+
+    // webhooks, planos e reembolso sem <select> nativo
+    for (const rota of ['/webhooks', '/planos', '/reembolso']) {
+      await page.goto(rota, { waitUntil: 'networkidle' });
+      await expect(page.locator('select'), `Sem <select> nativo em ${rota}`).toHaveCount(0);
+    }
   });
 });
