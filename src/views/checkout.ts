@@ -97,7 +97,7 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
           </div>
 
           <div class="pay-panel" id="panel-pix" role="tabpanel">
-            <p class="muted mb16">${porParcela ? 'Pix da parcela' : `Pix com <strong style="color:var(--text)">${descPix}% de desconto</strong>`}: você paga <strong style="color:var(--pago)" id="pix-valor">${esc(formatBrlCentavos(pixTotal))}</strong> e eu recebo na hora, sem taxa de parcelamento.</p>
+            <p class="muted mb16">${porParcela ? 'Pix da parcela' : `Pix com <strong style="color:var(--text)">${descPix}% de desconto</strong>`}: você paga <strong style="color:var(--pago)" id="pix-valor">${esc(formatBrlCentavos(pixTotal))}</strong> com recebimento na hora, sem taxa de parcelamento.</p>
             <div id="pix-live" hidden>
               <div class="qr" id="qr-box" aria-label="QR Code Pix"></div>
               <div class="field mt16">

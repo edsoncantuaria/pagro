@@ -12,7 +12,7 @@ export function emailRecuperacaoSenha(params: {
     texto: [
       `Olá, ${params.nomeLoja}.`,
       '',
-      'Recebemos um pedido para redefinir a senha da sua conta na Pagro.',
+      'Foi recebido um pedido para redefinir a senha da sua conta na Pagro.',
       `Use o link abaixo (válido por ${params.validadeMinutos} minutos e de uso único):`,
       '',
       params.link,

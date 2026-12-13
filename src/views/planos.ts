@@ -129,7 +129,7 @@ export function renderPlanosPage(
           <div class="field"><span class="field-label" id="pr-foto-label">Foto do produto</span>
             <div class="foto-campo"><img id="pr-foto-preview" class="produto-foto-preview" alt="" hidden>
             <label class="btn btn-ghost btn-sm" for="pr-foto">Escolher foto</label>
-            <span class="hint" id="pr-foto-nome">PNG, JPEG ou WebP; reduzimos antes de salvar.</span></div>
+            <span class="hint" id="pr-foto-nome">PNG, JPEG ou WebP; a imagem é reduzida antes de salvar.</span></div>
             <input id="pr-foto" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-labelledby="pr-foto-label"></div>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button>

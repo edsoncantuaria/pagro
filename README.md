@@ -166,7 +166,7 @@ The application UI and domain copy are in Brazilian Portuguese (`pt-BR`), matchi
 
 - **Can Pagro process real money?** Yes, once you configure live provider credentials. Nothing in the code blocks or simulates charges.
 - **What if a webhook is delivered twice?** `webhook_events.idempotency_key` prevents duplicate side effects once an event returned HTTP 200.
-- **How do I change prices and fees?** Products are created in `/planos`; fees and the Pix discount in `/configuracoes` (defaults in `config/taxas.json`).
+- **How are prices and fees changed?** Products are created in `/planos`; fees and the Pix discount in `/configuracoes` (defaults in `config/taxas.json`).
 
 ## Contributing, License & Privacy
 
