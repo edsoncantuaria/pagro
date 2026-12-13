@@ -52,7 +52,7 @@ export function renderLoginPage(): string {
       </form>
       <div class="hr-perf"></div>
       <div class="flex-between small">
-        <a href="/recuperar" class="muted">Esqueci minha senha</a>
+        <a href="/recuperar" class="muted">Recuperar senha</a>
         <a href="/cadastro" class="link-accent">Criar conta de lojista →</a>
       </div>
     </section>`,
