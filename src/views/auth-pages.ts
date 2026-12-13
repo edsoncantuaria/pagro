@@ -7,7 +7,7 @@ function authShell(title: string, body: string): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)} — Pagro</title>
-<meta name="theme-color" content="#B7791F">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="/css/pagro.css">
 </head>
@@ -137,7 +137,7 @@ export function render404Page(): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Papel rasgado — Pagro</title>
-<meta name="theme-color" content="#B7791F">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="/css/pagro.css">
 </head>

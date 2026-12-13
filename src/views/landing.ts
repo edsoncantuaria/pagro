@@ -137,7 +137,7 @@ export function renderLandingPage(): string {
 <meta property="og:description" content="Stripe e Mercado Pago numa base só, em Cloudflare Workers + D1: checkout, webhook assinado, faturas, reembolso e conciliação.">
 <meta property="og:image" content="/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#B7791F">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="stylesheet" href="/css/pagro.css">
 </head>
 <body class="landing">
