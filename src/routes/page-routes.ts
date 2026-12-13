@@ -50,8 +50,28 @@ for (const caminho of PAGINAS_PROTEGIDAS) {
 
 pageRoutes.get('/dashboard', async (c) => {
   const loj = c.get('loj');
-  const stats = await calcularEstatisticas(getDb(c.env.DB), loj.id);
-  return c.html(renderDashboardPage({ lojista: loj, stats }));
+  const db = getDb(c.env.DB);
+  const [stats, prods, whs] = await Promise.all([
+    calcularEstatisticas(db, loj.id),
+    db.select({ id: produtos.id }).from(produtos).where(eq(produtos.lojistaId, loj.id)).limit(1),
+    db
+      .select({ id: webhookEvents.id })
+      .from(webhookEvents)
+      .where(eq(webhookEvents.lojistaId, loj.id))
+      .limit(1),
+  ]);
+  return c.html(
+    renderDashboardPage({
+      lojista: loj,
+      stats,
+      ativacao: {
+        provedorConfigurado: loj.ambiente.tom !== 'bad',
+        temProduto: prods.length > 0,
+        temVenda: stats.vendasRecentes.length > 0 || stats.vendasQtd > 0,
+        temWebhook: whs.length > 0,
+      },
+    }),
+  );
 });
 
 pageRoutes.get('/checkout', async (c) => {

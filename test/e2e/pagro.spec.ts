@@ -291,3 +291,80 @@ test.describe('recuperação de senha por e-mail', () => {
     await entrar(page, email, 'senha-nova-segura-2');
   });
 });
+
+test.describe('fluxos clean UX', () => {
+  test('estado vazio exibe checklist de ativação com CTA, sem painéis vazios e sem banner quando provedor está configurado', async ({
+    page,
+  }) => {
+    await page.goto('/cadastro', { waitUntil: 'networkidle' });
+    await page.fill('#nome-loja', 'Loja Checklist');
+    await page.fill('#email', `check_${Date.now()}@pagro.test`);
+    await page.fill('#senha', 'senha-forte-123');
+    await page.click('#btn-cadastro');
+    await page.waitForURL('**/dashboard');
+
+    await expect(page.locator('#checklist-ativacao')).toBeVisible();
+    await expect(page.locator('#cta-nova-cobranca')).toHaveText('Nova cobrança');
+    await expect(page.locator('#chart')).toHaveCount(0);
+    await expect(page.locator('[data-banner="sem-provedor"]')).toHaveCount(0);
+
+    // menu secundário "…"
+    await page.locator('.topbar .ui-menu-btn').click();
+    await expect(page.locator('.topbar .ui-menu-list')).toBeVisible();
+    await expect(page.locator('.topbar .ui-menu-list')).toContainText('Ver faturas');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.topbar .ui-menu-list')).toBeHidden();
+
+    // planos: criar produto via modal, sem tabela vazia de assinantes
+    await page.goto('/planos', { waitUntil: 'networkidle' });
+    await expect(page.locator('#assinantes-body')).toHaveCount(0);
+    await page.click('#btn-novo-produto');
+    await expect(page.locator('#modal-produto')).toHaveClass(/open/);
+    await page.fill('#pr-nome', 'Consultoria avulsa');
+    await page.fill('#pr-preco', '99.90');
+    await page.fill('#pr-desc', 'Sessão de 1 hora');
+    await page.click('#form-produto button[type="submit"]');
+    await expect(page.locator('#planos-grid')).toContainText('Consultoria avulsa');
+
+    // faturas, reembolso e webhooks vazios não renderizam painéis vazios
+    await page.goto('/faturas', { waitUntil: 'networkidle' });
+    await expect(page.locator('#faturas-vazio')).toBeVisible();
+    await expect(page.locator('#fechamento')).toHaveCount(0);
+
+    await page.goto('/reembolso', { waitUntil: 'networkidle' });
+    await expect(page.locator('#reembolso-vazio')).toBeVisible();
+    await expect(page.locator('#form-reembolso')).toHaveCount(0);
+
+    await page.goto('/webhooks', { waitUntil: 'networkidle' });
+    await expect(page.locator('#wh-vazio')).toBeVisible();
+    await expect(page.locator('#wh-detail')).toHaveCount(0);
+    await page.click('#btn-ver-endpoints');
+    await expect(page.locator('#modal-endpoints')).toHaveClass(/open/);
+  });
+
+  test('faturas e webhooks: filtro por busca, combobox próprio, chip removível e drawer sob demanda', async ({
+    page,
+  }) => {
+    await entrar(page);
+    await page.goto('/faturas', { waitUntil: 'networkidle' });
+    await expect(page.locator('#faturas-busca')).toBeVisible();
+    await page.locator('.toolbar-select:has(#faturas-status) .ui-select-btn').click();
+    await page.locator('.toolbar-select:has(#faturas-status) [data-value="paga"]').click();
+    await expect(page.locator('#faturas-filtros .filter-chip')).toContainText('Pagas');
+    await page.locator('#faturas-filtros .filter-chip button').click();
+    await expect(page.locator('#faturas-filtros .filter-chip')).toHaveCount(0);
+
+    // menu "…" abre modal de fechamento do mês
+    await page.locator('.topbar .ui-menu-btn').click();
+    await page.click('#btn-ver-fechamento');
+    await expect(page.locator('#modal-fechamento')).toHaveClass(/open/);
+    await page.keyboard.press('Escape');
+
+    // webhooks: clicar na linha abre payload JSON no drawer sob demanda
+    await page.goto('/webhooks', { waitUntil: 'networkidle' });
+    await expect(page.locator('#wh-detail')).toHaveCount(0);
+    await page.locator('#wh-body tr.wh-row').first().click();
+    await expect(page.locator('#drawer-recibo')).toHaveClass(/open/);
+    await expect(page.locator('#det-json')).toContainText('checkout.session.completed');
+  });
+});

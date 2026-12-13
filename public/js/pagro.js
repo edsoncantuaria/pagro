@@ -19,6 +19,37 @@
     var btn = e.target.closest('.info>button');
     $$('.info.open').forEach(function (el) { if (!btn || !el.contains(btn)) el.classList.remove('open'); });
     if (btn) { btn.parentElement.classList.toggle('open'); e.stopPropagation(); }
+
+    var menuBtn = e.target.closest('.ui-menu-btn');
+    var insideMenu = e.target.closest('.ui-menu');
+    $$('.ui-menu').forEach(function (m) {
+      if (!insideMenu || m !== insideMenu) {
+        var b = m.querySelector('.ui-menu-btn');
+        var l = m.querySelector('.ui-menu-list');
+        if (b) b.setAttribute('aria-expanded', 'false');
+        if (l) l.hidden = true;
+      }
+    });
+    if (menuBtn) {
+      var list = menuBtn.parentElement.querySelector('.ui-menu-list');
+      if (list) {
+        var open = list.hidden;
+        list.hidden = !open;
+        menuBtn.setAttribute('aria-expanded', String(open));
+        if (open) {
+          var first = list.querySelector('[role="menuitem"]');
+          if (first) first.focus();
+        }
+      }
+    } else if (e.target.closest('.ui-menu-item')) {
+      var parentMenu = e.target.closest('.ui-menu');
+      if (parentMenu) {
+        var mb = parentMenu.querySelector('.ui-menu-btn');
+        var ml = parentMenu.querySelector('.ui-menu-list');
+        if (mb) mb.setAttribute('aria-expanded', 'false');
+        if (ml) ml.hidden = true;
+      }
+    }
   });
 
   document.addEventListener('keydown', function (e) {
@@ -33,7 +64,24 @@
       else if (!e.shiftKey && (document.activeElement === z || fora)) { e.preventDefault(); a.focus(); }
     } else if (e.key === 'Escape') {
       $$('.info.open').forEach(function (el) { el.classList.remove('open'); });
+      $$('.ui-menu').forEach(function (m) {
+        var b = m.querySelector('.ui-menu-btn');
+        var l = m.querySelector('.ui-menu-list');
+        if (l && !l.hidden) {
+          l.hidden = true;
+          if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+        }
+      });
       window.closeModal();
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement && document.activeElement.closest('.ui-menu-list')) {
+      var list = document.activeElement.closest('.ui-menu-list');
+      var items = $$('[role="menuitem"]', list);
+      var idx = items.indexOf(document.activeElement);
+      if (items.length) {
+        e.preventDefault();
+        var next = e.key === 'ArrowDown' ? Math.min(idx + 1, items.length - 1) : Math.max(idx - 1, 0);
+        items[next].focus();
+      }
     }
   });
 
@@ -47,14 +95,38 @@
   }
 
   var toastTimer = null;
-  window.pagroToast = function (msg, ok) {
+  window.pagroToast = function (msg, ok, action) {
     var t = $('#toast');
-    if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
-    t.textContent = msg;
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'toast';
+      t.className = 'toast';
+      t.setAttribute('role', 'status');
+      document.body.appendChild(t);
+    }
+    t.replaceChildren();
+    var span = document.createElement('span');
+    span.textContent = msg;
+    t.appendChild(span);
+    if (action && action.label) {
+      var act = action.href ? document.createElement('a') : document.createElement('button');
+      act.className = 'toast-action';
+      act.textContent = action.label;
+      if (action.href) {
+        act.href = action.href;
+      } else {
+        act.type = 'button';
+        act.addEventListener('click', function () {
+          t.classList.remove('show');
+          if (typeof action.onClick === 'function') action.onClick();
+        });
+      }
+      t.appendChild(act);
+    }
     t.classList.toggle('ok', !!ok);
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3600);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, action ? 5200 : 3600);
   };
 
   var lastFocus = null;
@@ -171,6 +243,20 @@
     var rc = $('#drawer-receipt');
     rc.innerHTML = html;
     rc.classList.remove('torn'); void rc.offsetWidth; rc.classList.add('torn');
+    lastFocus = document.activeElement;
+    d.classList.add('open');
+    var fechar = d.querySelector('[data-close-drawer]');
+    if (fechar) fechar.focus();
+  };
+
+  window.pagroDrawer = function (opts) {
+    var d = ensureDrawer();
+    d.setAttribute('aria-label', opts.ariaLabel || opts.title || 'Detalhes');
+    var rc = $('#drawer-receipt');
+    var head = '<h4>' + esc(opts.title || '') + '</h4>';
+    var sub = opts.subtitle ? '<p class="small muted mt8">' + esc(opts.subtitle) + '</p>' : '';
+    rc.innerHTML = head + sub + '<div class="r-dash"></div>' + (opts.html || '');
+    rc.classList.remove('torn');
     lastFocus = document.activeElement;
     d.classList.add('open');
     var fechar = d.querySelector('[data-close-drawer]');

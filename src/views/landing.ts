@@ -147,12 +147,12 @@ export function renderLandingPage(): string {
       <span class="brand-mark">P</span>
       <span><span class="brand-name">PAGRO</span><br><span class="brand-sub">Starter de pagamentos</span></span>
     </a>
-    <nav class="flex flex-wrap" style="gap:20px;font-size:var(--t-1);font-weight:700">
+    <nav class="flex flex-wrap" style="gap:20px;font-size:13px">
       <a href="#rota">Rota do pagamento</a>
       <a href="#entrega">O que entrega</a>
       <a href="#reaproveitar">Reaproveitar</a>
       <a href="/login">Entrar</a>
-      <a href="/cadastro" class="btn btn-dark btn-sm">Criar conta</a>
+      <a href="/cadastro" class="btn btn-primary btn-sm">Criar conta</a>
     </nav>
   </div>
 </header>
@@ -164,7 +164,7 @@ export function renderLandingPage(): string {
       <h1>Stripe e Mercado Pago <em>numa base só.</em></h1>
       <p class="lead">Um starter de pagamentos para você reaproveitar: checkout com cartão, Pix e boleto, assinaturas, faturas, reembolso, webhook assinado e conciliação. Clone, preencha as variáveis e siga a rota do pagamento.</p>
       <div class="hero-cta">
-        <a href="/cadastro" class="btn btn-primary">Abrir o painel <span class="arrow">→</span></a>
+        <a href="/cadastro" class="btn btn-primary">Criar conta <span class="arrow">→</span></a>
         <a href="#rota" class="btn btn-ghost">Ver a rota do pagamento</a>
       </div>
       <div class="hero-facts"><span>Cartão, Pix e boleto</span><span>Parcelas de 2 a 12×</span><span>Webhooks assinados</span><span>Conciliação em CSV</span></div>
@@ -233,7 +233,7 @@ export function renderLandingPage(): string {
         <div class="card-head"><h3>Limites</h3></div>
         <p>Não é ERP contábil, não emite nota fiscal (NF-e/NFS-e), não faz split de marketplace e nunca vê nem guarda número de cartão: o cartão é pago na página hospedada do provedor. Pix exige chave Pix cadastrada na conta Mercado Pago dona do token.</p>
         <div class="hero-cta">
-          <a href="/cadastro" class="btn btn-primary">Abrir o painel <span class="arrow">→</span></a>
+          <a href="/cadastro" class="btn btn-primary">Criar conta <span class="arrow">→</span></a>
           <a href="/login" class="btn btn-ghost">Entrar</a>
         </div>
       </div>

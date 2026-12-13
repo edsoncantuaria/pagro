@@ -1,5 +1,5 @@
 import type { LojistaContext } from '../types';
-import { esc, renderAppShell } from './layout';
+import { esc, renderAppShell, renderOverflowMenu } from './layout';
 
 export interface WebhookViewItem {
   id: string;
@@ -19,19 +19,9 @@ export function renderWebhooksPage(
 ): string {
   const entregues = eventosLista.filter((e) => e.statusHttp === 200).length;
   const falhos = eventosLista.length - entregues;
-  const primeiro = eventosLista[0];
-
-  let primeiroJson = '{}';
-  if (primeiro) {
-    try {
-      primeiroJson = JSON.stringify(JSON.parse(primeiro.payloadJson), null, 2);
-    } catch {
-      primeiroJson = primeiro.payloadJson;
-    }
-  }
 
   const rows = eventosLista
-    .map((e, idx) => {
+    .map((e) => {
       const tag =
         e.statusHttp === 200
           ? '<span class="tag tag-ok">200 OK</span>'
@@ -39,9 +29,9 @@ export function renderWebhooksPage(
       const acao =
         e.statusHttp !== 200
           ? `<button type="button" class="btn btn-dark btn-sm" data-reenviar="${esc(e.eventoExternoId)}">Reenviar</button>`
-          : '<span class="small muted">—</span>';
+          : '<span class="link-accent">Payload ›</span>';
       return (
-        `<tr class="wh-row${idx === 0 ? ' sel' : ''}" data-ev-id="${esc(e.eventoExternoId)}" data-origem="${esc(e.origem)}" data-status="${e.statusHttp === 200 ? 'entregues' : 'falhos'}">` +
+        `<tr class="wh-row clicavel" tabindex="0" data-ev-id="${esc(e.eventoExternoId)}" data-origem="${esc(e.origem)}" data-status="${e.statusHttp === 200 ? 'entregues' : 'falhos'}" data-busca="${esc(`${e.tipo} ${e.eventoExternoId} ${e.origem}`.toLowerCase())}">` +
         `<td data-label="Evento"><span class="wh-ev"><strong class="mono small">${esc(e.tipo)}</strong><br><span class="mono small muted">${esc(e.eventoExternoId)}</span></span></td>` +
         `<td data-label="Origem">${esc(e.origem)}</td>` +
         `<td data-label="Status">${tag}</td>` +
@@ -52,79 +42,91 @@ export function renderWebhooksPage(
     })
     .join('');
 
-  const content = `
-    <div class="grid grid-wide">
-      <section>
-        <div class="card">
-          <div class="card-head">
-            <h3>Eventos recebidos</h3>
-            <span class="chip" id="wh-count">${eventosLista.length} eventos</span>
+  const content =
+    eventosLista.length === 0
+      ? `<section class="card empty-state" id="wh-vazio">
+          <div>
+            <h3>Nenhum evento recebido ainda</h3>
+            <p>Cadastre as URLs de webhook na Stripe e no Mercado Pago para acompanhar entregas assinadas e reenviar falhas aqui.</p>
           </div>
-
-          <div class="filter-bar">
-            <div class="pill-toggle" role="group" aria-label="Filtrar por origem">
-              <button type="button" class="chip on" data-filtro-origem="todas">Todas origens</button>
-              <button type="button" class="chip" data-filtro-origem="Stripe">Stripe</button>
-              <button type="button" class="chip" data-filtro-origem="Mercado Pago">Mercado Pago</button>
+          <button type="button" class="btn btn-primary" data-open-endpoints>Ver endpoints</button>
+        </section>`
+      : `<section class="card">
+          <div class="toolbar">
+            <div class="toolbar-search">
+              <input type="search" id="wh-busca" placeholder="Buscar por tipo ou ID do evento…" aria-label="Buscar eventos">
             </div>
-            <div class="pill-toggle" role="group" aria-label="Filtrar por status">
-              <button type="button" class="chip on" data-filtro-status="todos">Todos</button>
-              <button type="button" class="chip" data-filtro-status="entregues">Entregues</button>
-              <button type="button" class="chip" data-filtro-status="falhos">Falhos</button>
+            <div class="toolbar-select">
+              <select id="wh-origem" aria-label="Filtrar por origem">
+                <option value="todas">Todas origens</option>
+                <option value="Stripe">Stripe</option>
+                <option value="Mercado Pago">Mercado Pago</option>
+              </select>
+            </div>
+            <div class="toolbar-select">
+              <select id="wh-status" aria-label="Filtrar por status">
+                <option value="todos">Todos os status</option>
+                <option value="entregues">Entregues (200)</option>
+                <option value="falhos">Falhos (500)</option>
+              </select>
             </div>
           </div>
-
+          <div class="active-filters" id="wh-filtros"></div>
           <div class="table-wrap">
             <table class="t-stack t-compact">
               <thead><tr><th>Evento</th><th>Origem</th><th>Status</th><th class="num" title="Tentativas">Tent.</th><th>Quando</th><th></th></tr></thead>
-              <tbody id="wh-body">${rows || '<tr><td colspan="6" class="center muted" style="padding:28px">Nenhum evento recebido ainda.</td></tr>'}</tbody>
+              <tbody id="wh-body">${rows}</tbody>
             </table>
           </div>
-          <p class="small muted mt16">Clique numa linha para inspecionar o payload JSON.</p>
-        </div>
+          <p class="small muted mt16" id="wh-count">${eventosLista.length} ${eventosLista.length === 1 ? 'evento' : 'eventos'} · clique em uma linha para inspecionar o JSON.</p>
+        </section>`;
 
-        <div class="card mt16" id="wh-detail">
-          <div class="card-head">
-            <h3 id="det-titulo">${primeiro ? esc(primeiro.tipo) : 'Payload do evento'}</h3>
-            <span class="mono small muted" id="det-meta">${primeiro ? `${esc(primeiro.eventoExternoId)} · ${esc(primeiro.origem)} · HTTP ${primeiro.statusHttp} · ${esc(primeiro.horaLabel)}` : ''}</span>
+  const extraModals = `
+    <div class="modal-backdrop" id="modal-endpoints" role="dialog" aria-modal="true" aria-labelledby="me-t">
+      <div class="modal">
+        <h3 id="me-t">Endpoints de webhook</h3>
+        <p class="small muted mb16">Cadastre estas URLs nos painéis dos provedores. As assinaturas HMAC-SHA256 são validadas com <span class="mono">STRIPE_WEBHOOK_SECRET</span> e <span class="mono">MP_WEBHOOK_SECRET</span>.</p>
+        <div class="field">
+          <label for="wh-url">Stripe</label>
+          <div class="flex">
+            <input id="wh-url" readonly value="${esc(appUrl)}/webhooks/stripe" style="font-family:var(--mono);font-size:12px">
+            <button type="button" class="btn btn-dark btn-sm" id="btn-copiar-url">Copiar</button>
           </div>
-          <pre class="json-box" id="det-json">${esc(primeiroJson)}</pre>
         </div>
-      </section>
-
-      <aside>
-        <div class="card">
-          <div class="card-head">
-            <h3>Endpoint configurado</h3>
-            <span class="info"><button type="button" aria-label="Sobre idempotência e assinatura">i</button><span class="pop"><strong>Assinatura:</strong> valide o cabeçalho HMAC com o segredo antes de confiar no payload.<br><br><strong>Idempotência:</strong> guarde o <code>id</code> do evento no banco para que um reenvio nunca processe a mesma venda duas vezes.</span></span>
+        <div class="field" style="margin-bottom:0">
+          <label for="wh-url-mp">Mercado Pago</label>
+          <div class="flex">
+            <input id="wh-url-mp" readonly value="${esc(appUrl)}/webhooks/mercadopago" style="font-family:var(--mono);font-size:12px">
+            <button type="button" class="btn btn-dark btn-sm" id="btn-copiar-url-mp">Copiar</button>
           </div>
-
-          <div class="field">
-            <label for="wh-url">URL de destino (Stripe)</label>
-            <div class="flex">
-              <input id="wh-url" readonly value="${esc(appUrl)}/webhooks/stripe" style="font-family:var(--mono);font-size:var(--t-2)">
-              <button type="button" class="btn btn-dark btn-sm" id="btn-copiar-url">Copiar</button>
-            </div>
-            <p class="hint">Cadastre esta URL no painel da Stripe. Mercado Pago: <span class="mono">/webhooks/mercadopago</span>.</p>
-          </div>
-
-          <p class="small muted">O segredo de assinatura fica em <span class="mono">STRIPE_WEBHOOK_SECRET</span> e <span class="mono">MP_WEBHOOK_SECRET</span>; nunca é exibido aqui.</p>
-          <div class="hr-perf"></div>
-          <div class="kv"><span>Verificação</span><b style="color:var(--pago)">HMAC-SHA256</b></div>
-          <a href="/configuracoes" class="btn btn-ghost btn-block mt16">Gerenciar chaves e URLs <span class="arrow">→</span></a>
         </div>
-      </aside>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal>Fechar</button>
+          <a href="/configuracoes" class="btn btn-primary">Configurar chaves</a>
+        </div>
+      </div>
     </div>`;
+
+  const topbarExtra =
+    `<button type="button" class="btn btn-primary" id="btn-ver-endpoints" data-open-endpoints>Ver endpoints</button>` +
+    renderOverflowMenu([
+      { label: 'Configurar chaves', href: '/configuracoes' },
+      { label: 'Nova cobrança', href: '/checkout' },
+    ]);
 
   return renderAppShell({
     title: 'Webhooks',
     active: 'webhooks',
     nomeLoja: lojista.nomeLoja,
     ambiente: lojista.ambiente,
-    sidebarNote: 'Eventos de Stripe e Mercado Pago com idempotência no D1.',
     topbarTitle: 'Webhooks',
-    topbarSub: `${eventosLista.length} eventos recentes · ${entregues} entregues (200) · ${falhos > 0 ? `${falhos} falho (500) aguardando reenvio.` : 'nenhuma falha pendente.'}`,
+    topbarSub:
+      eventosLista.length === 0
+        ? 'Entregas assinadas de Stripe e Mercado Pago com idempotência no D1.'
+        : `${eventosLista.length} evento(s) · ${entregues} entregues · ${falhos > 0 ? `${falhos} falho(s) aguardando reenvio.` : 'nenhuma falha pendente.'}`,
+    topbarExtra,
     content,
+    extraModals,
     bootstrapJson: JSON.stringify({ page: 'webhooks', eventos: eventosLista }),
     scripts: ['/js/app-pages.js'],
   });

@@ -21,7 +21,7 @@ function authShell(title: string, body: string): string {
       </a>
     </div>
     ${body}
-    <p class="center small muted mt24"><a href="/" style="color:var(--ink);font-weight:800;text-decoration:underline">← Voltar para o início</a></p>
+    <p class="center small muted mt24"><a href="/" style="color:var(--ink);font-weight:600;text-decoration:underline">← Voltar para o início</a></p>
   </div>
 </main>
 <script src="/js/ui-select.js"></script>
@@ -52,8 +52,8 @@ export function renderLoginPage(): string {
       </form>
       <div class="hr-perf"></div>
       <div class="flex-between small">
-        <a href="/recuperar" class="muted">Esqueci minha senha</a>
-        <a href="/cadastro" style="color:var(--pago);font-weight:700">Criar conta de lojista →</a>
+        <a href="/recuperar" class="muted">Recuperar senha</a>
+        <a href="/cadastro" class="link-accent">Criar conta de lojista →</a>
       </div>
     </section>`,
   );
@@ -85,7 +85,7 @@ export function renderCadastroPage(): string {
         <button type="submit" class="btn btn-primary btn-block" id="btn-cadastro">Criar conta <span class="arrow">→</span></button>
       </form>
       <div class="hr-perf"></div>
-      <p class="center small muted">Já tem conta? <a href="/login" style="color:var(--pago);font-weight:700">Entrar →</a></p>
+      <p class="center small muted">Já tem conta? <a href="/login" class="link-accent">Entrar →</a></p>
     </section>`,
   );
 }
@@ -106,7 +106,7 @@ export function renderRecuperarPage(): string {
         <button type="submit" class="btn btn-primary btn-block">Gerar link de recuperação <span class="arrow">→</span></button>
       </form>
       <div class="hr-perf"></div>
-      <p class="center small muted"><a href="/login" style="color:var(--pago);font-weight:700">← Voltar para o login</a></p>
+      <p class="center small muted"><a href="/login" class="link-accent">← Voltar para o login</a></p>
     </section>`,
   );
 }
