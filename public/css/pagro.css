@@ -801,3 +801,48 @@ body{background:var(--bg)}
   .kpi-link:first-child{border-top:0}
   .ui-menu-list{right:0;left:auto}
 }
+
+/* passe clean UX onda B2: linha discreta, chip clicável, popover no título, combobox com grupos e identidade de recibo */
+.topbar-title-row{display:flex;align-items:center;gap:8px}
+.info>button{border-radius:50%;border:1px solid var(--line-ui);color:var(--muted);width:20px;height:20px;font-size:11px}
+.info>button:hover,.info.open>button{border-color:var(--accent);color:var(--accent)}
+.info.info-down .pop{top:calc(100% + 8px);bottom:auto;left:0;transform:none;width:288px;max-width:calc(100vw - 32px);padding:12px 14px}
+.info.info-down .pop::after{top:-6px;bottom:auto;left:10px;transform:rotate(225deg);border-color:var(--line)}
+.info.info-down.open .pop{animation:none}
+.pop-list{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.pop-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12px}
+.pop-row>span{color:var(--muted)}
+.pop-row>b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pop-note{display:block;font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px;margin-top:4px;line-height:1.45}
+
+.summary-bar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:9px 14px;background:var(--surface);border:1px solid var(--line);border-radius:6px;font-size:13px}
+.summary-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
+.summary-line strong{font-weight:600;color:var(--ink)}
+.btn-link{background:transparent;border:0;padding:2px 0;font-family:inherit}
+.chip-action{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 11px;border:1px solid var(--line-ui);border-radius:6px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;transition:border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out)}
+.chip-action:hover{border-color:var(--accent);background:var(--surface2)}
+.chip-action.warn{border-color:var(--pend);color:var(--pend)}
+.chip-action.on{background:var(--surface2);border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+
+.kpi-strip-3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:900px){
+  .kpi-strip-3{grid-template-columns:1fr 1fr}
+}
+@media (max-width:560px){
+  .kpi-strip-3{grid-template-columns:1fr}
+  .info.info-down .pop{left:-24px;width:min(288px,calc(100vw - 32px))}
+}
+
+.ui-select-group{padding:6px 10px 3px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-top:1px solid var(--line);margin-top:4px}
+.ui-select-group:first-child{border-top:0;margin-top:0}
+
+/* identidade Pagro: serrilha discreta no recibo e modal (branco neutro, sem creme) e carimbo de estado no recibo */
+.receipt,.modal{position:relative;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:0;margin-bottom:6px}
+.receipt::after,.modal::after{content:"";display:block;position:absolute;left:-1px;right:-1px;top:100%;height:6px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' viewBox='0 0 12 6'%3E%3Cpath d='M0 0 L6 5.2 L12 0 Z' fill='%23ffffff'/%3E%3Cpath d='M0 0 L6 5.2 L12 0' fill='none' stroke='%23e3e6ea' stroke-width='1'/%3E%3C/svg%3E") left top/12px 6px repeat-x}
+.modal .receipt{border-bottom:0;margin-bottom:0}
+.modal .receipt::after{display:none}
+.receipt .stamp,.estado .stamp{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;padding:5px 11px;border-radius:3px;border:1.5px solid var(--pago);border-left-width:1.5px;background:var(--pago-wash);color:var(--pago);transform:rotate(-2deg)}
+.receipt .stamp.amber,.estado .stamp.amber{border-color:var(--pend);background:var(--pend-wash);color:var(--pend)}
+.receipt .stamp.red,.estado .stamp.red{border-color:var(--falhou);background:var(--falhou-wash);color:var(--falhou)}
+.receipt .stamp.estorno,.estado .stamp.estorno{border-color:var(--ink);background:var(--surface2);color:var(--ink)}
+.receipt .stamp.ghost,.estado .stamp.ghost{border:1.5px dashed var(--line-ui);background:transparent;color:var(--muted);transform:none}

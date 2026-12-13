@@ -1,6 +1,6 @@
 import { formatBrlCentavos } from '../billing/money';
 import type { LojistaContext } from '../types';
-import { esc, renderAppShell, renderMetodoBadge } from './layout';
+import { esc, renderAppShell, renderCombobox, renderMetodoBadge } from './layout';
 
 export interface FaturaElegivelItem {
   numero: string;
@@ -30,12 +30,13 @@ export function renderReembolsoPage(
   const totalHist = historico.reduce((acc, r) => acc + r.valorCentavos, 0);
   const primeira = faturasPagas[0];
 
-  const options = faturasPagas
-    .map((f) => {
-      const disp = f.valorCentavos - f.valorReembolsadoCentavos;
-      return `<option value="${esc(f.numero)}">${esc(f.numero)} · ${esc(f.clienteNome)} · ${esc(formatBrlCentavos(disp))} (${esc(f.metodoLabel)})</option>`;
-    })
-    .join('');
+  const faturaOptions = faturasPagas.map((f) => {
+    const disp = f.valorCentavos - f.valorReembolsadoCentavos;
+    return {
+      value: f.numero,
+      label: `${f.numero} · ${f.clienteNome} · ${formatBrlCentavos(disp)} (${f.metodoLabel})`,
+    };
+  });
 
   const histRows = historico
     .map(
@@ -61,7 +62,11 @@ export function renderReembolsoPage(
             <form id="form-reembolso" novalidate>
               <div class="field" id="f-fatura">
                 <label for="sel-fatura">1. Fatura paga</label>
-                <select id="sel-fatura">${options}</select>
+                ${renderCombobox({
+                  id: 'sel-fatura',
+                  ariaLabel: 'Fatura paga',
+                  options: faturaOptions,
+                })}
                 <p class="hint" id="fatura-detalhe">${primeira ? `${esc(primeira.itemNome)} · paga em ${esc(primeira.dataLabel)} via ${esc(primeira.metodoLabel)} · limite ${esc(formatBrlCentavos(primeira.valorCentavos - primeira.valorReembolsadoCentavos))}` : ''}</p>
                 <p class="err-msg">Escolha uma fatura paga para reembolsar.</p>
               </div>
@@ -83,13 +88,17 @@ export function renderReembolsoPage(
 
               <div class="field" id="f-motivo">
                 <label for="sel-motivo">3. Motivo (obrigatório)</label>
-                <select id="sel-motivo">
-                  <option value="">Selecione um motivo…</option>
-                  <option value="Arrependimento">Arrependimento</option>
-                  <option value="Produto com defeito">Produto com defeito</option>
-                  <option value="Cobrança duplicada">Cobrança duplicada</option>
-                  <option value="Outro">Outro</option>
-                </select>
+                ${renderCombobox({
+                  id: 'sel-motivo',
+                  ariaLabel: 'Motivo do reembolso',
+                  options: [
+                    { value: '', label: 'Selecione um motivo…' },
+                    { value: 'Arrependimento', label: 'Arrependimento' },
+                    { value: 'Produto com defeito', label: 'Produto com defeito' },
+                    { value: 'Cobrança duplicada', label: 'Cobrança duplicada' },
+                    { value: 'Outro', label: 'Outro' },
+                  ],
+                })}
                 <p class="err-msg">Escolha o motivo do reembolso para registrar no extrato.</p>
               </div>
 

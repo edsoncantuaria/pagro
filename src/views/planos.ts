@@ -1,6 +1,6 @@
 import { formatBrlCentavos } from '../billing/money';
 import type { LojistaContext } from '../types';
-import { esc, renderAppShell, renderOverflowMenu } from './layout';
+import { esc, renderAppShell, renderCombobox, renderOverflowMenu } from './layout';
 
 export interface ProdutoViewItem {
   id: string;
@@ -124,7 +124,14 @@ export function renderPlanosPage(
           </div>
           <div class="input-row">
             <div class="field"><label for="pr-desc">Descrição</label><input id="pr-desc" maxlength="200"></div>
-            <div class="field"><label for="pr-ciclo">Cobrança</label><select id="pr-ciclo"><option value="único">Compra única</option><option value="mês">Assinatura mensal</option></select></div>
+            <div class="field"><label for="pr-ciclo">Cobrança</label>${renderCombobox({
+              id: 'pr-ciclo',
+              ariaLabel: 'Cobrança',
+              options: [
+                { value: 'único', label: 'Compra única' },
+                { value: 'mês', label: 'Assinatura mensal' },
+              ],
+            })}</div>
           </div>
           <div class="field"><span class="field-label" id="pr-foto-label">Foto do produto</span>
             <div class="foto-campo"><img id="pr-foto-preview" class="produto-foto-preview" alt="" hidden>

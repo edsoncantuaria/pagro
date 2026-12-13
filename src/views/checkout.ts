@@ -1,7 +1,7 @@
 import { calcularDescontoPix, formatBrlCentavos } from '../billing/money';
 import type { faturas, parcelas, produtos } from '../db/schema';
 import type { LojistaContext } from '../types';
-import { esc, renderAppShell } from './layout';
+import { type ComboboxOption, esc, renderAppShell, renderCombobox } from './layout';
 
 export type ModoCheckout =
   | { tipo: 'produto'; produto: typeof produtos.$inferSelect | null }
@@ -19,22 +19,21 @@ function campo(id: string, rotulo: string, extra = ''): string {
   return `<div class="field" id="f-${id}"><label for="cli-${id}">${rotulo}</label><input id="cli-${id}" ${extra}><p class="err-msg"></p></div>`;
 }
 
-function opcoesParcelas(preco: number): string {
-  const n = (q: number) => {
-    const base = Math.floor(preco / q);
-    return `<option value="${q}">${q}× de ${esc(formatBrlCentavos(base))} — sem juros</option>`;
-  };
+function opcoesParcelas(preco: number): ComboboxOption[] {
   const metade = Math.floor(preco / 2);
-  return `
-                <optgroup label="À vista">
-                  <option value="1">À vista — ${esc(formatBrlCentavos(preco))}</option>
-                </optgroup>
-                <optgroup label="Parcelado em 2–12× sem juros">
-                  ${[2, 3, 6, 12].map(n).join('\n                  ')}
-                </optgroup>
-                <optgroup label="50% agora + 50% em 30 dias">
-                  <option value="metade">50% agora (${esc(formatBrlCentavos(metade))}) + 50% em 30 dias (${esc(formatBrlCentavos(preco - metade))})</option>
-                </optgroup>`;
+  return [
+    { value: '1', label: `À vista — ${formatBrlCentavos(preco)}`, group: 'À vista' },
+    ...[2, 3, 6, 12].map((q) => ({
+      value: String(q),
+      label: `${q}× de ${formatBrlCentavos(Math.floor(preco / q))} — sem juros`,
+      group: 'Parcelado em 2–12× sem juros',
+    })),
+    {
+      value: 'metade',
+      label: `50% agora (${formatBrlCentavos(metade)}) + 50% em 30 dias (${formatBrlCentavos(preco - metade)})`,
+      group: '50% agora + 50% em 30 dias',
+    },
+  ];
 }
 
 function renderVazio(lojista: LojistaContext): string {
@@ -91,13 +90,17 @@ export function renderCheckoutPage(data: CheckoutViewData): string {
             <p class="muted mb16">Você digita o cartão no ambiente seguro do provedor; a Pagro nunca recebe nem guarda os dados do cartão.</p>
             <div class="field"${porParcela ? ' hidden' : ''}>
               <label for="parcelas">Como pagar no cartão</label>
-              <select id="parcelas">${porParcela ? '<option value="1">À vista</option>' : opcoesParcelas(preco)}</select>
+              ${renderCombobox({
+                id: 'parcelas',
+                ariaLabel: 'Como pagar no cartão',
+                options: porParcela ? [{ value: '1', label: 'À vista' }] : opcoesParcelas(preco),
+              })}
               <p class="hint" id="parcela-hint">Total: ${esc(formatBrlCentavos(preco))} · sem juros · última parcela ajusta os centavos.</p>
             </div>
           </div>
 
           <div class="pay-panel" id="panel-pix" role="tabpanel">
-            <p class="muted mb16">${porParcela ? 'Pix da parcela' : `Pix com <strong style="color:var(--text)">${descPix}% de desconto</strong>`}: você paga <strong style="color:var(--pago)" id="pix-valor">${esc(formatBrlCentavos(pixTotal))}</strong> e eu recebo na hora, sem taxa de parcelamento.</p>
+            <p class="muted mb16">${porParcela ? 'Pix da parcela' : `Pix com <strong style="color:var(--text)">${descPix}% de desconto</strong>`}: você paga <strong style="color:var(--pago)" id="pix-valor">${esc(formatBrlCentavos(pixTotal))}</strong> com recebimento na hora, sem taxa de parcelamento.</p>
             <div id="pix-live" hidden>
               <div class="qr" id="qr-box" aria-label="QR Code Pix"></div>
               <div class="field mt16">

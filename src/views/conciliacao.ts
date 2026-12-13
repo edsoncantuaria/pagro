@@ -1,15 +1,18 @@
 import { formatBrlCentavos } from '../billing/money';
 import { calcularResumoConciliacao, type LinhaConciliacao } from '../conciliacao/service';
 import type { LojistaContext } from '../types';
-import { esc, renderAppShell, renderMetodoBadge, renderOverflowMenu } from './layout';
+import {
+  esc,
+  renderAppShell,
+  renderCombobox,
+  renderMetodoBadge,
+  renderOverflowMenu,
+} from './layout';
 
 export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConciliacao[]): string {
   const resumo = calcularResumoConciliacao(linhas);
   const percentual = linhas.length > 0 ? resumo.percentualTexto : '—';
   const conciliado = linhas.length > 0 ? `${percentual} conciliado` : 'Sem extrato';
-  const segBlocks = Array.from({ length: 50 }, (_, idx) =>
-    resumo.totalDivergenciaCentavos > 0 && idx === 49 ? '<i class="amb"></i>' : '<i></i>',
-  ).join('');
 
   const rows = linhas
     .map((c) => {
@@ -40,18 +43,12 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
       ? `Há ${formatBrlCentavos(resumo.totalDivergenciaCentavos)} de diferença entre a Pagro e os extratos dos provedores; resolva as linhas marcadas com um motivo registrado.`
       : 'Todas as fontes conferem com o extrato dos provedores no mês.';
 
-  const prazosCard = `
-    <section class="card mt16">
-      <div class="card-head">
-        <h3>Prazos de liberação</h3>
-        <span class="info"><button type="button" aria-label="Por que data da venda e da liberação diferem">i</button><span class="pop">A venda entra na Pagro no instante da confirmação, mas o dinheiro aparece no extrato quando o banco ou a bandeira compensa o repasse.</span></span>
-      </div>
-      <div class="extrato-list">
-        <div class="extrato-line"><span>${renderMetodoBadge('Pix · Mercado Pago', 'pix')}</span><b style="color:var(--pago)">Na hora</b></div>
-        <div class="extrato-line"><span>${renderMetodoBadge('Cartão · Stripe', 'cartao')}</span><b>D+2 (2 dias úteis)</b></div>
-        <div class="extrato-line"><span>${renderMetodoBadge('Boleto · Mercado Pago', 'boleto')}</span><b style="color:var(--pend)">1–3 dias úteis</b></div>
-      </div>
-    </section>`;
+  const prazosPopover = `<span class="info info-down" id="info-prazos"><button type="button" aria-label="Prazos de liberação" aria-expanded="false">i</button><span class="pop" role="region" aria-label="Prazos de liberação"><strong>Prazos de liberação</strong><span class="pop-list"><span class="pop-row"><span>Pix · Mercado Pago</span><b style="color:var(--pago)">Na hora</b></span><span class="pop-row"><span>Cartão · Stripe</span><b>D+2 (2 dias úteis)</b></span><span class="pop-row"><span>Boleto · Mercado Pago</span><b style="color:var(--pend)">1–3 dias úteis</b></span></span><span class="pop-note">A venda entra na Pagro na confirmação; o valor aparece no extrato quando o repasse compensa.</span></span></span>`;
+
+  const divergeBtnLabel =
+    resumo.divergenciasAbertas > 0
+      ? `Divergência aberta: ${esc(formatBrlCentavos(resumo.totalDivergenciaCentavos))} (${resumo.divergenciasAbertas})`
+      : `Divergência aberta: ${esc(formatBrlCentavos(0))}`;
 
   const content =
     linhas.length === 0
@@ -61,22 +58,22 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
             <p>Busque os lançamentos direto na Stripe e no Mercado Pago para comparar com o livro interno da Pagro.</p>
           </div>
           <button type="button" class="btn btn-primary" data-sync-trigger>Sincronizar extrato</button>
-        </section>${prazosCard}`
+        </section>`
       : `
-    <section class="card kpi-strip" aria-label="Resumo da conciliação">
-      <div class="kpi"><p class="kpi-label">Total no sistema</p><p class="kpi-value" id="k-sistema">${esc(formatBrlCentavos(resumo.totalSistemaCentavos))}</p><p class="kpi-delta muted mt8">Confirmados na Pagro no mês</p></div>
-      <div class="kpi"><p class="kpi-label">Total no extrato</p><p class="kpi-value" id="k-extrato">${esc(formatBrlCentavos(resumo.totalExtratoCentavos))}</p><p class="kpi-delta muted mt8">Stripe + Mercado Pago</p></div>
-      <button type="button" class="kpi-link" id="kpi-filtrar-diverge">
-        <p class="kpi-label">Divergência aberta</p>
-        <p class="kpi-value" id="k-diff" style="color:${resumo.totalDivergenciaCentavos > 0 ? 'var(--pend)' : 'var(--pago)'}">${esc(formatBrlCentavos(resumo.totalDivergenciaCentavos))}</p>
-        <span class="kpi-cta" id="k-diff-sub">${resumo.divergenciasAbertas > 0 ? `${resumo.divergenciasAbertas} divergente(s) · filtrar →` : 'Nenhuma divergência aberta'}</span>
+    <div class="summary-bar" aria-label="Resumo da conciliação">
+      <p class="summary-line">
+        <span class="muted">Sistema</span>
+        <strong class="num" id="k-sistema">${esc(formatBrlCentavos(resumo.totalSistemaCentavos))}</strong>
+        <span class="muted">· Extrato</span>
+        <strong class="num" id="k-extrato">${esc(formatBrlCentavos(resumo.totalExtratoCentavos))}</strong>
+        <span class="muted">· Conciliado</span>
+        <strong class="num" id="k-pct">${esc(percentual)}</strong>
+      </p>
+      <button type="button" class="chip-action${resumo.totalDivergenciaCentavos > 0 ? ' warn' : ' ok'}" id="kpi-filtrar-diverge" aria-pressed="false">
+        <span class="status-dot ${resumo.totalDivergenciaCentavos > 0 ? 'warn' : 'ok'}" aria-hidden="true"></span>
+        <span id="k-diff">${divergeBtnLabel}</span>
       </button>
-      <div class="kpi">
-        <p class="kpi-label">Conciliado</p>
-        <p class="kpi-value" id="k-pct">${esc(percentual)}</p>
-        <div class="segbar mt8" id="k-bar" role="img" aria-label="${esc(conciliado)}">${segBlocks}</div>
-      </div>
-    </section>
+    </div>
 
     <section class="card mt16">
       <div class="toolbar">
@@ -84,11 +81,15 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
           <input type="search" id="conc-busca" placeholder="Buscar por fonte ou observação…" aria-label="Buscar conciliação">
         </div>
         <div class="toolbar-select">
-          <select id="conc-status" aria-label="Filtrar por status">
-            <option value="todas">Todos os status</option>
-            <option value="bate">Batem</option>
-            <option value="diverge">Divergem</option>
-          </select>
+          ${renderCombobox({
+            id: 'conc-status',
+            ariaLabel: 'Filtrar por status',
+            options: [
+              { value: 'todas', label: 'Todos os status' },
+              { value: 'bate', label: 'Batem' },
+              { value: 'diverge', label: 'Divergem' },
+            ],
+          })}
         </div>
       </div>
       <div class="active-filters" id="conc-filtros"></div>
@@ -108,7 +109,7 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
         </table>
       </div>
       <p class="small muted mt16" id="conc-nota">${esc(nota)}</p>
-    </section>${prazosCard}`;
+    </section>`;
 
   const topbarExtra =
     `<button type="button" class="btn btn-primary" id="btn-sincronizar">Sincronizar extrato</button>` +
@@ -140,6 +141,7 @@ export function renderConciliacaoPage(lojista: LojistaContext, linhas: LinhaConc
     nomeLoja: lojista.nomeLoja,
     ambiente: lojista.ambiente,
     topbarTitle: 'Conciliação',
+    topbarTitleExtra: prazosPopover,
     topbarSub:
       'Comparativo entre o que a Pagro registrou e o extrato de cada provedor no mês corrente.',
     topbarExtra,

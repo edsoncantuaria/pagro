@@ -122,6 +122,7 @@ export function renderDashboardPage(data: DashboardViewData): string {
   const topbarExtra =
     `<a href="/checkout" class="btn btn-primary" id="cta-nova-cobranca">Nova cobrança</a>` +
     renderOverflowMenu([
+      ...(!semVendas ? [{ label: 'Resumo do extrato', id: 'menu-resumo-extrato' }] : []),
       { label: 'Ver faturas', href: '/faturas' },
       { label: 'Produtos e planos', href: '/planos' },
       { label: 'Conciliação', href: '/conciliacao' },
@@ -173,12 +174,16 @@ export function renderDashboardPage(data: DashboardViewData): string {
       .join('');
 
     content = `
-    <section class="card kpi-strip" aria-label="Indicadores do mês">
-      <div class="kpi">
-        <p class="kpi-label">Líquido no mês</p>
-        <p class="kpi-value" id="kpi-liquido">${esc(formatBrlCentavos(liquido))}</p>
-        <p class="kpi-delta muted mt8" id="kpi-taxas">${delta}</p>
-      </div>
+    <div class="summary-bar" id="resumo-mes-linha" aria-label="Líquido no mês">
+      <p class="summary-line">
+        <span class="muted">Líquido no mês</span>
+        <strong class="num" id="kpi-liquido">${esc(formatBrlCentavos(liquido))}</strong>
+        <span class="muted small" id="kpi-taxas">· ${delta}</span>
+      </p>
+      <button type="button" class="link-accent btn-link" id="btn-resumo-extrato">Resumo do extrato →</button>
+    </div>
+
+    <section class="card kpi-strip kpi-strip-3 mt16" aria-label="Indicadores acionáveis do mês">
       <a class="kpi-link" href="/faturas?status=pendente">
         <p class="kpi-label">A receber</p>
         <p class="kpi-value" id="kpi-receber">${esc(formatBrlCentavos(stats.aReceberCentavos))}</p>
@@ -196,27 +201,14 @@ export function renderDashboardPage(data: DashboardViewData): string {
       </a>
     </section>
 
-    <div class="grid grid-main mt16">
-      <section class="card">
-        <div class="card-head"><h3>Receita por dia</h3><span class="small muted">últimos 7 dias · total <strong style="color:var(--text)" id="total-7d">${esc(formatBrlCentavos(total7d))}</strong></span></div>
-        <div class="chart" id="chart" role="img" aria-label="Receita por dia, de ${esc(primeiroDia)} a ${esc(ultimoDia)}">${chartHtml}</div>
-        <hr class="hr-perf">
-        <p class="kpi-label">Receita por método no mês</p>
-        <div class="mixbar" id="mixbar" aria-hidden="true">${stats.porMetodo.map((m) => `<i style="flex:${m.pct}"></i>`).join('')}</div>
-        <div class="mix-list" id="mix">${stats.porMetodo.map((m) => `<span>${renderMetodoBadge(m.metodo)} <b>${esc(formatBrlCentavos(m.valorCentavos))}</b> <span class="muted">(${esc(formatPct(m.pct))} · ${m.qtd})</span></span>`).join('')}</div>
-      </section>
-
-      <section class="card">
-        <div class="card-head"><h3>Resumo do extrato</h3><span class="info"><button type="button" aria-label="Sobre saldos">i</button><span class="pop">Líquido do mês: recebido menos taxas e reembolsos. A receber é o que ainda não foi pago (boletos, Pix em aberto e parcelas futuras).</span></span></div>
-        <div class="kv"><span>Disponível para saque</span><b id="saldo-disp">${esc(formatBrlCentavos(Math.max(0, liquido)))}</b></div>
-        <div class="kv"><span>A receber (boletos + parcelas)</span><b id="saldo-rec">${esc(formatBrlCentavos(stats.aReceberCentavos))}</b></div>
-        <div class="kv"><span>Taxas do mês</span><b id="saldo-taxas">− ${esc(formatBrlCentavos(taxas))}</b></div>
-        <div class="kv"><span>Reembolsos (${stats.reembolsosQtd})</span><b id="saldo-reemb">− ${esc(formatBrlCentavos(stats.reembolsosCentavos))}</b></div>
-        <div class="hr-perf"></div>
-        <div class="kv"><span><strong>Líquido do mês</strong></span><b id="saldo-liq">${esc(formatBrlCentavos(liquido))}</b></div>
-        <a href="/conciliacao" class="btn btn-ghost btn-block mt16">Conferir conciliação →</a>
-      </section>
-    </div>
+    <section class="card mt16">
+      <div class="card-head"><h3>Receita por dia</h3><span class="small muted">últimos 7 dias · total <strong style="color:var(--text)" id="total-7d">${esc(formatBrlCentavos(total7d))}</strong></span></div>
+      <div class="chart" id="chart" role="img" aria-label="Receita por dia, de ${esc(primeiroDia)} a ${esc(ultimoDia)}">${chartHtml}</div>
+      <hr class="hr-perf">
+      <p class="kpi-label">Receita por método no mês</p>
+      <div class="mixbar" id="mixbar" aria-hidden="true">${stats.porMetodo.map((m) => `<i style="flex:${m.pct}"></i>`).join('')}</div>
+      <div class="mix-list" id="mix">${stats.porMetodo.map((m) => `<span>${renderMetodoBadge(m.metodo)} <b>${esc(formatBrlCentavos(m.valorCentavos))}</b> <span class="muted">(${esc(formatPct(m.pct))} · ${m.qtd})</span></span>`).join('')}</div>
+    </section>
 
     <section class="card mt16">
       <div class="card-head"><h3>Últimas vendas</h3><a href="/faturas" class="link-accent">Ver todas as faturas →</a></div>
@@ -245,6 +237,14 @@ export function renderDashboardPage(data: DashboardViewData): string {
       nomeLoja: data.lojista.nomeLoja,
       taxas: data.lojista.taxas,
       vendas: stats.vendasRecentes,
+      extrato: {
+        disponivelCentavos: Math.max(0, liquido),
+        aReceberCentavos: stats.aReceberCentavos,
+        taxasCentavos: taxas,
+        reembolsosCentavos: stats.reembolsosCentavos,
+        reembolsosQtd: stats.reembolsosQtd,
+        liquidoCentavos: liquido,
+      },
     }),
     scripts: ['/js/app-pages.js'],
   });

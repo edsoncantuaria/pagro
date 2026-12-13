@@ -1,5 +1,5 @@
 import type { LojistaContext } from '../types';
-import { esc, renderAppShell, renderOverflowMenu } from './layout';
+import { esc, renderAppShell, renderCombobox, renderOverflowMenu } from './layout';
 
 export interface WebhookViewItem {
   id: string;
@@ -57,18 +57,26 @@ export function renderWebhooksPage(
               <input type="search" id="wh-busca" placeholder="Buscar por tipo ou ID do evento…" aria-label="Buscar eventos">
             </div>
             <div class="toolbar-select">
-              <select id="wh-origem" aria-label="Filtrar por origem">
-                <option value="todas">Todas origens</option>
-                <option value="Stripe">Stripe</option>
-                <option value="Mercado Pago">Mercado Pago</option>
-              </select>
+              ${renderCombobox({
+                id: 'wh-origem',
+                ariaLabel: 'Filtrar por origem',
+                options: [
+                  { value: 'todas', label: 'Todas origens' },
+                  { value: 'Stripe', label: 'Stripe' },
+                  { value: 'Mercado Pago', label: 'Mercado Pago' },
+                ],
+              })}
             </div>
             <div class="toolbar-select">
-              <select id="wh-status" aria-label="Filtrar por status">
-                <option value="todos">Todos os status</option>
-                <option value="entregues">Entregues (200)</option>
-                <option value="falhos">Falhos (500)</option>
-              </select>
+              ${renderCombobox({
+                id: 'wh-status',
+                ariaLabel: 'Filtrar por status',
+                options: [
+                  { value: 'todos', label: 'Todos os status' },
+                  { value: 'entregues', label: 'Entregues (200)' },
+                  { value: 'falhos', label: 'Falhos (500)' },
+                ],
+              })}
             </div>
           </div>
           <div class="active-filters" id="wh-filtros"></div>

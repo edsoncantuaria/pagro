@@ -49,6 +49,53 @@ export function renderOverflowMenu(items: OverflowMenuItem[], ariaLabel = 'Mais 
   return `<div class="ui-menu"><button type="button" class="btn btn-ghost ui-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(ariaLabel)}">…</button><div class="ui-menu-list" role="menu" hidden>${body}</div></div>`;
 }
 
+export interface ComboboxOption {
+  value: string;
+  label: string;
+  group?: string;
+}
+
+export interface ComboboxOptions {
+  id: string;
+  ariaLabel: string;
+  options: ComboboxOption[];
+  value?: string;
+  name?: string;
+}
+
+export function renderCombobox(opts: ComboboxOptions): string {
+  const firstVal = opts.options[0]?.value ?? '';
+  const selectedVal = opts.value !== undefined ? opts.value : firstVal;
+  const selectedOpt = opts.options.find((o) => o.value === selectedVal) ??
+    opts.options[0] ?? { value: '', label: '' };
+  const listId = `${opts.id}-list`;
+
+  let lastGroup: string | undefined;
+  const itemsHtml = opts.options
+    .map((o) => {
+      let groupHtml = '';
+      if (o.group && o.group !== lastGroup) {
+        lastGroup = o.group;
+        groupHtml = `<li role="presentation" class="ui-select-group">${esc(o.group)}</li>`;
+      }
+      const isSelected = o.value === selectedOpt.value;
+      return `${groupHtml}<li role="option" tabindex="-1" data-value="${esc(o.value)}" aria-selected="${isSelected ? 'true' : 'false'}"${isSelected ? ' class="selected"' : ''}>${esc(o.label)}</li>`;
+    })
+    .join('');
+
+  const nameAttr = opts.name ? ` name="${esc(opts.name)}"` : '';
+  return (
+    `<div class="ui-select" data-ui-combobox data-label="${esc(opts.ariaLabel)}">` +
+    `<input type="hidden" id="${esc(opts.id)}"${nameAttr} value="${esc(selectedOpt.value)}">` +
+    `<button type="button" class="ui-select-btn" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${esc(listId)}" aria-label="${esc(opts.ariaLabel)}: ${esc(selectedOpt.label)}">` +
+    `<span class="ui-select-text">${esc(selectedOpt.label)}</span>` +
+    `<span class="ui-select-caret" aria-hidden="true"></span>` +
+    `</button>` +
+    `<ul class="ui-select-list" id="${esc(listId)}" role="listbox" aria-label="${esc(opts.ariaLabel)}" hidden>${itemsHtml}</ul>` +
+    `</div>`
+  );
+}
+
 export interface AppShellOptions {
   title: string;
   active: ActiveNav;
@@ -56,7 +103,8 @@ export interface AppShellOptions {
   ambiente: { rotulo: string; tom: 'ok' | 'warn' | 'bad' };
   sidebarNote?: string;
   topbarTitle: string;
-  topbarSub: string;
+  topbarTitleExtra?: string;
+  topbarSub?: string;
   topbarExtra?: string;
   content: string;
   extraModals?: string;
@@ -130,8 +178,8 @@ export function renderAppShell(opts: AppShellOptions): string {
   <main class="main">
     <div class="topbar">
       <div>
-        <h1>${esc(opts.topbarTitle)}</h1>
-        <p class="page-sub" id="page-sub">${opts.topbarSub}</p>
+        <div class="topbar-title-row"><h1>${esc(opts.topbarTitle)}</h1>${opts.topbarTitleExtra ?? ''}</div>
+        ${opts.topbarSub ? `<p class="page-sub" id="page-sub">${opts.topbarSub}</p>` : ''}
       </div>
       <div class="topbar-actions">
         ${opts.topbarExtra ?? ''}

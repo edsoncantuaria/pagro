@@ -17,8 +17,18 @@
 
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('.info>button');
-    $$('.info.open').forEach(function (el) { if (!btn || !el.contains(btn)) el.classList.remove('open'); });
-    if (btn) { btn.parentElement.classList.toggle('open'); e.stopPropagation(); }
+    $$('.info.open').forEach(function (el) {
+      if (!btn || !el.contains(btn)) {
+        el.classList.remove('open');
+        var ob = el.querySelector(':scope > button');
+        if (ob) ob.setAttribute('aria-expanded', 'false');
+      }
+    });
+    if (btn) {
+      var opened = btn.parentElement.classList.toggle('open');
+      btn.setAttribute('aria-expanded', String(opened));
+      e.stopPropagation();
+    }
 
     var menuBtn = e.target.closest('.ui-menu-btn');
     var insideMenu = e.target.closest('.ui-menu');
@@ -63,7 +73,11 @@
       if (e.shiftKey && (document.activeElement === a || fora)) { e.preventDefault(); z.focus(); }
       else if (!e.shiftKey && (document.activeElement === z || fora)) { e.preventDefault(); a.focus(); }
     } else if (e.key === 'Escape') {
-      $$('.info.open').forEach(function (el) { el.classList.remove('open'); });
+      $$('.info.open').forEach(function (el) {
+        el.classList.remove('open');
+        var ob = el.querySelector(':scope > button');
+        if (ob) ob.setAttribute('aria-expanded', 'false');
+      });
       $$('.ui-menu').forEach(function (m) {
         var b = m.querySelector('.ui-menu-btn');
         var l = m.querySelector('.ui-menu-list');

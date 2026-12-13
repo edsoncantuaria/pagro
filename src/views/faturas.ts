@@ -1,7 +1,13 @@
 import { formatBrlCentavos } from '../billing/money';
 import type { parcelas } from '../db/schema';
 import type { LojistaContext } from '../types';
-import { esc, renderAppShell, renderMetodoBadge, renderOverflowMenu } from './layout';
+import {
+  esc,
+  renderAppShell,
+  renderCombobox,
+  renderMetodoBadge,
+  renderOverflowMenu,
+} from './layout';
 
 export interface FaturaViewItem {
   id: string;
@@ -127,14 +133,18 @@ export function renderFaturasPage(
               <input type="search" id="faturas-busca" placeholder="Buscar por fatura, cliente ou item…" aria-label="Buscar faturas">
             </div>
             <div class="toolbar-select">
-              <select id="faturas-status" aria-label="Filtrar por status">
-                <option value="todas">Todos os status</option>
-                <option value="paga">Pagas (${qtd.paga ?? 0})</option>
-                <option value="parcial">Parciais (${qtd.parcial ?? 0})</option>
-                <option value="pendente">Pendentes (${qtd.pendente ?? 0})</option>
-                <option value="vencida">Vencidas (${qtd.vencida ?? 0})</option>
-                <option value="reembolsada">Reembolsadas (${qtd.reembolsada ?? 0})</option>
-              </select>
+              ${renderCombobox({
+                id: 'faturas-status',
+                ariaLabel: 'Filtrar por status',
+                options: [
+                  { value: 'todas', label: 'Todos os status' },
+                  { value: 'paga', label: `Pagas (${qtd.paga ?? 0})` },
+                  { value: 'parcial', label: `Parciais (${qtd.parcial ?? 0})` },
+                  { value: 'pendente', label: `Pendentes (${qtd.pendente ?? 0})` },
+                  { value: 'vencida', label: `Vencidas (${qtd.vencida ?? 0})` },
+                  { value: 'reembolsada', label: `Reembolsadas (${qtd.reembolsada ?? 0})` },
+                ],
+              })}
             </div>
           </div>
           <div class="active-filters" id="faturas-filtros"></div>
@@ -169,10 +179,7 @@ export function renderFaturasPage(
     nomeLoja: lojista.nomeLoja,
     ambiente: lojista.ambiente,
     topbarTitle: 'Faturas e recibos',
-    topbarSub:
-      lista.length === 0
-        ? `Faturas e recibos da ${esc(lojista.nomeLoja)}.`
-        : `${lista.length} fatura(s) · ${qtd.paga ?? 0} pagas · ${qtd.pendente ?? 0} pendentes · recebido ${esc(formatBrlCentavos(recebido))}.`,
+    topbarSub: '',
     topbarExtra,
     content,
     extraModals,

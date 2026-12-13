@@ -40,6 +40,30 @@
   }
 
   if (D.page === 'dashboard') {
+    function abrirResumoExtrato() {
+      var ex = D.extrato;
+      if (!ex) return;
+      var html =
+        '<div class="kv"><span>Disponível para saque</span><b id="saldo-disp">' + esc(window.pagroBRL(ex.disponivelCentavos)) + '</b></div>' +
+        '<div class="kv"><span>A receber (boletos + parcelas)</span><b id="saldo-rec">' + esc(window.pagroBRL(ex.aReceberCentavos)) + '</b></div>' +
+        '<div class="kv"><span>Taxas do mês</span><b id="saldo-taxas">− ' + esc(window.pagroBRL(ex.taxasCentavos)) + '</b></div>' +
+        '<div class="kv"><span>Reembolsos (' + esc(ex.reembolsosQtd) + ')</span><b id="saldo-reemb">− ' + esc(window.pagroBRL(ex.reembolsosCentavos)) + '</b></div>' +
+        '<div class="r-dash"></div>' +
+        '<div class="r-total"><span>Líquido do mês</span><span id="saldo-liq">' + esc(window.pagroBRL(ex.liquidoCentavos)) + '</span></div>' +
+        '<p class="small muted mt16">Líquido do mês: recebido menos taxas e reembolsos. A receber inclui boletos, Pix em aberto e parcelas futuras.</p>' +
+        '<div class="r-actions"><a href="/conciliacao" class="btn btn-primary btn-sm">Conferir conciliação →</a></div>';
+      window.pagroDrawer({
+        title: 'Resumo do extrato',
+        subtitle: D.nomeLoja + ' · mês corrente',
+        ariaLabel: 'Resumo do extrato',
+        html: html,
+      });
+    }
+    var btnExtrato = $('#btn-resumo-extrato');
+    if (btnExtrato) btnExtrato.addEventListener('click', abrirResumoExtrato);
+    var menuExtrato = $('#menu-resumo-extrato');
+    if (menuExtrato) menuExtrato.addEventListener('click', abrirResumoExtrato);
+
     $$('#vendas-body tr[data-venda-id]').forEach(function (tr) {
       function abrir() {
         var v = (D.vendas || []).find(function (x) { return x.id === tr.dataset.vendaId; });
@@ -315,11 +339,16 @@
           onRemove: function () { concBusca.value = ''; filtrarConc(); },
         });
       }
+      if (kpiDiv) {
+        var ativo = f === 'diverge';
+        kpiDiv.classList.toggle('on', ativo);
+        kpiDiv.setAttribute('aria-pressed', String(ativo));
+      }
       renderFilterChips(concChips, chips);
     }
+    var kpiDiv = $('#kpi-filtrar-diverge');
     if (concBusca) concBusca.addEventListener('input', filtrarConc);
     if (concStatus) concStatus.addEventListener('change', filtrarConc);
-    var kpiDiv = $('#kpi-filtrar-diverge');
     if (kpiDiv && concStatus) {
       kpiDiv.addEventListener('click', function () {
         concStatus.value = concStatus.value === 'diverge' ? 'todas' : 'diverge';
