@@ -179,7 +179,7 @@ authRoutes.post('/api/auth/recuperar', async (c) => {
   return c.json({
     ok: true,
     mensagem:
-      'Se este e-mail estiver cadastrado, enviamos o link de recuperação. Confira sua caixa de entrada.',
+      'Se este e-mail estiver cadastrado, o link de recuperação é enviado. Confira sua caixa de entrada.',
   });
 });
 

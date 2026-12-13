@@ -158,7 +158,7 @@ npm ci && npm run check && npm test && npm run test:e2e
 
 - **A Pagro processa dinheiro real?** Sim, quando você configura credenciais de produção dos provedores. Nada no código bloqueia nem simula cobranças.
 - **E se um webhook chegar duas vezes?** `webhook_events.idempotency_key` evita efeito duplicado depois que o evento respondeu HTTP 200.
-- **Como mudo preços e taxas?** Produtos são criados em `/planos`; taxas e desconto Pix em `/configuracoes` (padrões em `config/taxas.json`).
+- **Como preços e taxas são alterados?** Produtos são criados em `/planos`; taxas e desconto Pix em `/configuracoes` (padrões em `config/taxas.json`).
 
 ## Contribuição, licença e privacidade
 
