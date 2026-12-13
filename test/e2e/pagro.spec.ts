@@ -95,6 +95,34 @@ test.describe('layout', () => {
     expect(res404?.status()).toBe(404);
     await expect(page.locator('.stamp')).toContainText('Não encontrada');
   });
+
+  test('landing bobina: troca método para pendente, webhook assinado carimba PAGO e Esc fecha popover devolvendo foco', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('.fita-cta')).toHaveAttribute('href', '/cadastro');
+    await expect(page.locator('#demo-stamp')).toContainText('Pago');
+
+    await page.click('[data-demo-method="boleto"]');
+    await expect(page.locator('#demo-line')).toHaveAttribute('data-state', 'pendente');
+    await expect(page.locator('#demo-stamp')).toContainText('Pendente');
+    await expect(page.locator('#demo-wh-route')).toContainText('/webhooks/mercadopago');
+
+    await page.click('#demo-wh-trigger');
+    await expect(page.locator('#demo-line')).toHaveAttribute('data-state', 'pago');
+    await expect(page.locator('#demo-stamp')).toContainText('Pago');
+
+    await page.click('[data-demo-method="cartao"]');
+    await expect(page.locator('#demo-line')).toHaveAttribute('data-state', 'pendente');
+    await expect(page.locator('#demo-wh-route')).toContainText('/webhooks/stripe');
+
+    const infoBtn = page.locator('#info-stack > button');
+    await infoBtn.click();
+    await expect(page.locator('#info-stack .pop')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#info-stack .pop')).toBeHidden();
+    await expect(infoBtn).toBeFocused();
+  });
 });
 
 test.describe('pagamentos com provedores de teste', () => {
