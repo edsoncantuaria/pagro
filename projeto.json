@@ -1,0 +1,26 @@
+{
+  "nome": "Pagro",
+  "slug": "pagro",
+  "descricao": "Starter reutilizável de pagamentos unificando Stripe (cartão e assinaturas) e Mercado Pago (Pix e boleto) em Cloudflare Workers + D1.",
+  "campo": "#B7791F",
+  "paleta": {
+    "campo": "#B7791F",
+    "papel": "#FBF3DF",
+    "papel_claro": "#FFFAEA",
+    "tinta": "#241A08",
+    "linha": "#B59A5E",
+    "pago": "#14663D",
+    "pendente": "#8A5A00",
+    "falhou": "#B3261E",
+    "elo_azul": "#2C52B4"
+  },
+  "fontes": {
+    "display_ui": "Archivo",
+    "mono": "Spline Sans Mono",
+    "hospedagem": "self-hosted em public/fonts (*.woff2)"
+  },
+  "forma": "Serrilha de bobina nas bordas da fita, raio 0, linhas com pontilhado de extrato (dotted leaders) e carimbo rotacionado com borda dupla.",
+  "navegacao": "Índice lateral mínimo sobre o campo ocre (Cobranças · Webhooks · Conciliação) no desktop; barra inferior fixa sobre o ocre no mobile 390; link discreto Entrar no topo e CTA primário único Criar cobrança.",
+  "layout": "Bobina de caixa: campo ocre saturado ocupando a tela com fita de papel creme contínua descendo pela página; no app logado, sidebar sobre ocre com serrilha lateral e carimbos de estado nas cobranças.",
+  "anti_padrao": "Sem hero em 2 colunas, sem grade de cards arredondados genéricos, sem fundo branco neutro achatado com filete colorido."
+}

@@ -24,7 +24,7 @@ Reusable base unifying <strong>Stripe</strong> (card &amp; subscriptions) and <s
 
 Money only moves through the providers' real APIs. A payment becomes `paga` only after a **signed webhook** or after Pagro **queries the provider** and the provider confirms it. Card data never touches Pagro: cards are paid on the provider's hosted checkout.
 
-The interface uses a clean neutral light layout with a dark ocher accent, dotted-leader statement lines, self-hosted `Inter` font and no runtime CDNs. Payment states are always an icon plus a label: **paid**, **pending** and **failed**.
+The interface is built as a cash-register tape over a saturated ocher field (`#B7791F`): a continuous cream serrated paper strip (`#FBF3DF` / `#FFFAEA`, zero radius, dotted-leader statement lines, double-bordered rotated stamps) on the landing page, an ocher serrated sidebar and status stamps in the logged-in app, self-hosted `Archivo` + `Spline Sans Mono` fonts and no runtime CDNs. Payment states are always an icon plus a label: **paid**, **pending** and **failed**.
 
 ## Reusing it as a base
 

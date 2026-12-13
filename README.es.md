@@ -20,7 +20,7 @@ Base reutilizable de pagos que unifica <strong>Stripe</strong> (tarjeta y suscri
 
 ## Reutilizarlo como base
 
-La ruta del pago es: `POST /api/checkout` → adaptador del proveedor (`src/billing/gateways/`) → webhook firmado (`/webhooks/stripe`, `/webhooks/mercadopago`) → libro de cuotas (`src/billing/ledger.ts`) → conciliación (`src/conciliacao/`). Haz el fork, cambia productos y tarifas (`config/taxas.json`), define las variables y mantén la ruta. Los estados son siempre icono + etiqueta: **pagado**, **pendiente** y **fallido**.
+La ruta del pago es: `POST /api/checkout` → adaptador del proveedor (`src/billing/gateways/`) → webhook firmado (`/webhooks/stripe`, `/webhooks/mercadopago`) → libro de cuotas (`src/billing/ledger.ts`) → conciliación (`src/conciliacao/`). Haz el fork, cambia productos y tarifas (`config/taxas.json`), define las variables y mantén la ruta. La interfaz usa campo ocre saturado (`#B7791F`), cinta continua de papel crema serrada (`#FBF3DF`), fuentes locales `Archivo` + `Spline Sans Mono` y estados siempre con icono + etiqueta: **pagado**, **pendiente** y **fallido**.
 
 ### Actualizar una instalación anterior a la 1.2.0
 
