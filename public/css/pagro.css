@@ -499,7 +499,8 @@ table,.num,.kpi-value{font-variant-numeric:tabular-nums}
 .ui-select{position:relative;display:inline-flex;width:100%}
 .ui-select-native{display:none!important}
 .ui-select-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:40px;padding:8px 12px;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line-ui);border-radius:7px;cursor:pointer;text-align:left}
-.ui-select-caret{width:8px;height:8px;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+.ui-select-caret{width:14px;height:14px;flex:none;display:grid;place-items:center}
+.ui-select-caret svg{display:block}
 .ui-select-list{position:absolute;z-index:90;top:calc(100% + 4px);left:0;min-width:100%;max-height:280px;overflow:auto;margin:0;padding:4px;list-style:none;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(36,26,8,.18)}
 .ui-select-list [role='option']{padding:8px 10px;border-radius:5px;cursor:pointer;white-space:nowrap}
 .ui-select-list [role='option']:hover,.ui-select-list [role='option']:focus{background:var(--surface2);outline:none}
