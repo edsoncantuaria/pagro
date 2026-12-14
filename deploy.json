@@ -1,0 +1,12 @@
+{
+  "slug": "pagro",
+  "destino": "workers",
+  "subdominio": "pagro.edsondev.com.br",
+  "modo": "demo-publica",
+  "health": "/health",
+  "build": "npm run build",
+  "test": "npm test",
+  "env_demo": {
+    "DEMO_MODE": "true"
+  }
+}
